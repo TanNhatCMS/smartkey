@@ -16,11 +16,11 @@ if (keystorePropsFile.exists()) {
 
 android {
     namespace 'vn.io.tannhatcms.smartkey'
-    compileSdk 34
+    compileSdk 36
 
     defaultConfig {
         applicationId 'vn.io.tannhatcms.smartkey'
-        minSdk 21
+        minSdk 24
         targetSdk 35
         versionCode versionProps['versionCode'].toInteger()
         versionName versionProps['versionName']
