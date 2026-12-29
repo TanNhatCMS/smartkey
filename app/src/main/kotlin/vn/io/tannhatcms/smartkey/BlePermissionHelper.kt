@@ -1,0 +1,129 @@
+package vn.io.tannhatcms.smartkey
+
+import android.app.Activity
+import android.bluetooth.BluetoothAdapter
+import android.content.Context
+import android.content.Intent
+import android.location.LocationManager
+import android.os.Build
+import android.util.Log
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import com.yanzhenjie.permission.runtime.Permission
+
+class BlePermissionHelper {
+
+    private val TAG = "BlePermissionHelper"
+    private val locationManager: LocationManager
+    private var mActivity: Activity?
+    private val mContext: Context
+    private val gpsPermissions = arrayOf(Permission.ACCESS_COARSE_LOCATION, Permission.ACCESS_FINE_LOCATION)
+    private val blPermissions = arrayOf("android.permission.BLUETOOTH_SCAN", "android.permission.BLUETOOTH_CONNECT")
+    private val bluetoothAdapter = BluetoothAdapter.getDefaultAdapter()
+
+    constructor(mActivity: Activity) {
+        this.mActivity = mActivity
+        this.mContext = mActivity
+        this.locationManager = mContext.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    }
+
+    constructor(context: Context) {
+        this.mActivity = null
+        this.mContext = context
+        this.locationManager = mContext.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    }
+
+    fun requestGpsPermissions() {
+        if (Build.VERSION.SDK_INT >= 23 && !isLocationPermission) {
+            Log.e(TAG, "request gps permission")
+            ActivityCompat.requestPermissions(mActivity!!, gpsPermissions, 2)
+        }
+    }
+
+    fun requestBlePermissions() {
+        if (Build.VERSION.SDK_INT >= 31 && !isBlPermission) {
+            Log.e(TAG, "request bl ")
+            ActivityCompat.requestPermissions(mActivity!!, blPermissions, 3)
+        }
+    }
+
+    fun checkNOpenGps(): Boolean {
+        if (!isLocationPermission) {
+            requestGpsPermissions()
+            return false
+        }
+        if (!isEnableGps) {
+            mActivity!!.startActivity(Intent("android.settings.LOCATION_SOURCE_SETTINGS"))
+            return false
+        }
+        return true
+    }
+
+    fun checkNOpenBl(): Boolean {
+        if (!isBlPermission) {
+            requestBlePermissions()
+            return false
+        }
+        return if (isEnableBluetooth) {
+            true
+        } else {
+            val intent = Intent("android.bluetooth.adapter.action.REQUEST_ENABLE")
+            mActivity!!.startActivityForResult(intent, 1)
+            false
+        }
+    }
+
+    fun isSupportBLE(): Boolean {
+        return mContext.packageManager.hasSystemFeature("android.hardware.bluetooth_le")
+    }
+
+    val isEnableBluetooth: Boolean
+        get() {
+            if (!isSupportBLE()) {
+                return false
+            }
+            return bluetoothAdapter.isEnabled
+        }
+
+    val isEnableGps: Boolean
+        get() = locationManager.isProviderEnabled("gps") || locationManager.isProviderEnabled("network")
+
+    val isLocationPermission: Boolean
+        get() = ContextCompat.checkSelfPermission(mContext, Permission.ACCESS_COARSE_LOCATION) == 0 ||
+                ContextCompat.checkSelfPermission(mContext, Permission.ACCESS_FINE_LOCATION) == 0
+
+    val isBlPermission: Boolean
+        get() {
+            if (Build.VERSION.SDK_INT >= 31) {
+                return ContextCompat.checkSelfPermission(mContext, "android.permission.BLUETOOTH_CONNECT") == 0 &&
+                        ContextCompat.checkSelfPermission(mContext, "android.permission.BLUETOOTH_SCAN") == 0
+            }
+            return true
+        }
+
+    fun showSetPermissionDialogIfDeny(requestCode: Int) {
+        val permissions: Array<String> = if (requestCode == 2) {
+            if (isLocationPermission) {
+                requestBlePermissions()
+                return
+            }
+            gpsPermissions
+        } else {
+            blPermissions
+        }
+        for (permission in permissions) {
+            if (ActivityCompat.checkSelfPermission(mActivity ?: mContext, permission) != 0 &&
+                !ActivityCompat.shouldShowRequestPermissionRationale(mActivity!!, permission)
+            ) {
+                Log.e(TAG, "show dialog$permission")
+                return
+            }
+        }
+    }
+
+    fun requestPermission(permission: String, requestCode: Int) {
+        if (ContextCompat.checkSelfPermission(mContext, permission) != 0) {
+            ActivityCompat.requestPermissions(mActivity!!, arrayOf(permission), requestCode)
+        }
+    }
+}

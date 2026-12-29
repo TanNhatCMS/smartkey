@@ -1,0 +1,616 @@
+package vn.io.tannhatcms.smartkey.ui.home
+
+import android.app.AlertDialog
+import android.content.Intent
+import android.graphics.BitmapFactory
+import android.media.MediaPlayer
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.util.Log
+import android.view.LayoutInflater
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.RelativeLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.Fragment
+import vn.io.tannhatcms.smartkey.R
+import vn.io.tannhatcms.smartkey.databinding.FragmentHomeBinding
+import vn.io.tannhatcms.smartkey.ActivityUtil
+import vn.io.tannhatcms.smartkey.AppSetting
+import vn.io.tannhatcms.smartkey.BleListActivity
+import vn.io.tannhatcms.smartkey.ble.LenzeSwitch
+import vn.io.tannhatcms.smartkey.ble.MessageEvent
+import vn.io.tannhatcms.smartkey.ble.MyApplication
+import org.greenrobot.eventbus.EventBus
+import org.greenrobot.eventbus.Subscribe
+import org.greenrobot.eventbus.ThreadMode
+
+class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
+
+    private var lightDefaultLp: RelativeLayout.LayoutParams? = null
+
+    private var autoCheckBox: ImageView? = null
+    private var binding: FragmentHomeBinding? = null
+    private var mediaPlayer: MediaPlayer? = null
+    private var textViewPKE: TextView? = null
+    var rootView: View? = null
+    private var engineClickCount = 0
+    var shouldUpdateLokState = true
+    var pressValue = 10
+    var handlerTimer = Handler()
+    var longPressTime = 1000
+    private val cacheSound = ArrayList<Int>()
+    var ivLock = false
+    var ivUnlock = false
+    var ivFindCar = false
+    var ivMute = false
+    var ivStart = false
+    var isMotoCar = false
+
+    private val counterTask = Runnable { engineClickCount = 0 }
+    private val handler = Handler()
+    private val runnable = Runnable {
+        Log.e("要发送", "$pressValue:")
+        val value = byteArrayOf(-91, 1, pressValue.toByte(), pressValue.toByte())
+        MyApplication.getInstance().sendDataToBle(value)
+    }
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View? {
+        binding = FragmentHomeBinding.inflate(inflater, container, false)
+        rootView = binding!!.root
+        initView()
+        return rootView
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        binding = null
+    }
+
+    private fun startCarAnim() {
+        (rootView!!.findViewById<View>(R.id.iv_car_bg) as ImageView).setImageResource(R.drawable.car_bg2)
+    }
+
+    private fun initView() {
+        Log.e("初始化页面", "主页")
+        mediaPlayer = MediaPlayer()
+        val root = rootView!!
+        root.findViewById<View>(R.id.bleButton).setOnTouchListener(this)
+        root.findViewById<View>(R.id.iv_lock).setOnTouchListener(this)
+        root.findViewById<View>(R.id.iv_unlock).setOnTouchListener(this)
+        root.findViewById<View>(R.id.iv_find_car).setOnTouchListener(this)
+        root.findViewById<View>(R.id.iv_mute).setOnTouchListener(this)
+        root.findViewById<View>(R.id.iv_start).setOnTouchListener(this)
+        root.findViewById<View>(R.id.btn_power).setOnTouchListener(this)
+        root.findViewById<View>(R.id.moto_car).setOnTouchListener(this)
+        applyBikeImage(root.findViewById(R.id.moto_car) as ImageView)
+        autoCheckBox = root.findViewById(R.id.auto_checkbox) as ImageView
+        textViewPKE = root.findViewById(R.id.text_pke) as TextView
+        updateUIByDeviceState()
+        updateBatteryUI()
+    }
+
+    private var wavePlainBmp: android.graphics.Bitmap? = null
+    private var waveLitBmp: android.graphics.Bitmap? = null
+
+    private fun waveBitmap(lit: Boolean): android.graphics.Bitmap? {
+        if (wavePlainBmp == null) {
+            wavePlainBmp = android.graphics.BitmapFactory.decodeResource(resources, R.drawable.iv_car_wave)
+        }
+        if (waveLitBmp == null) {
+            val glow = android.graphics.BitmapFactory.decodeResource(resources, R.drawable.iv_car_wave_glow)
+            val base = wavePlainBmp!!
+            val lit = android.graphics.Bitmap.createBitmap(base.width, base.height, android.graphics.Bitmap.Config.ARGB_8888)
+            val canvas = android.graphics.Canvas(lit)
+            canvas.drawBitmap(base, 0f, 0f, null)
+            canvas.drawBitmap(glow, 0f, 0f, null)
+            waveLitBmp = lit
+        }
+        return if (lit) waveLitBmp else wavePlainBmp
+    }
+
+    private fun applyBikeImage(target: ImageView) {
+        val mode = requireContext().getSharedPreferences("save", 0)
+            .getString("bikeImage", "default") ?: "default"
+        when (mode) {
+            "wave" -> target.setImageResource(R.drawable.iv_car_wave)
+            "custom" -> {
+                val f = requireContext().getFileStreamPath("bike_custom.jpg")
+                if (f.exists()) {
+                    target.setImageBitmap(BitmapFactory.decodeFile(f.absolutePath))
+                } else {
+                    target.setImageResource(R.drawable.iv_car1)
+                }
+            }
+            else -> target.setImageResource(R.drawable.iv_car1)
+        }
+        applyBikeLight(mode)
+    }
+
+    /** Re-position the headlight-flash overlay (iv_light) for the selected bike art. */
+    private fun applyBikeLight(mode: String) {
+        val light = rootView?.findViewById<View>(R.id.iv_light) ?: return
+        val ctx = context ?: return
+        if (lightDefaultLp == null) {
+            lightDefaultLp = RelativeLayout.LayoutParams(
+                light.layoutParams as RelativeLayout.LayoutParams
+            )
+        }
+        if (mode == "wave") {
+            // The Wave glow is baked into the swapped bitmaps (see splashLight).
+            light.visibility = View.GONE
+        } else {
+            light.layoutParams = RelativeLayout.LayoutParams(lightDefaultLp!!)
+            light.setBackgroundResource(R.drawable.iv_car2)
+            light.visibility = View.INVISIBLE
+        }
+    }
+
+    override fun onClick(view: View) {
+        view.id
+    }
+
+    private fun splashLight() {
+        if (MyApplication.getInstance().lenzeSwitch.bleConnected != true) {
+            return
+        }
+        if (AppSetting.getInstance().isBikeWave()) {
+            // Wave: the lights are baked into the bike bitmap — swap bitmaps
+            // for 250ms so the glow aligns 1:1 with the bike on any device.
+            val moto = rootView!!.findViewById<View>(R.id.moto_car) as ImageView
+            moto.setImageBitmap(waveBitmap(lit = true))
+            handler.postDelayed({
+                if (ActivityUtil.isActivityAlive(activity)) {
+                    moto.setImageBitmap(waveBitmap(lit = false))
+                }
+            }, 250L)
+            return
+        }
+        rootView!!.findViewById<View>(R.id.iv_light).visibility = View.VISIBLE
+        handler.postDelayed({
+            if (ActivityUtil.isActivityAlive(activity)) {
+                rootView!!.findViewById<View>(R.id.iv_light).visibility = View.GONE
+            }
+        }, 200L)
+    }
+
+    private fun restoreCarBg() {
+        if (MyApplication.getInstance().lenzeSwitch.isAccIsOn || MyApplication.getInstance().lenzeSwitch.isCarWoring) {
+            startCarAnim()
+        } else {
+            (rootView!!.findViewById<View>(R.id.iv_car_bg) as ImageView).setImageResource(R.drawable.car_bg1)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        MyApplication.getInstance().checkBluetooth()
+        rootView?.let { applyBikeImage(it.findViewById(R.id.moto_car) as ImageView) }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        MyApplication.getInstance().checkBluetooth()
+        EventBus.getDefault().register(this)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        EventBus.getDefault().unregister(this)
+    }
+
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    fun onMessageEvent(event: MessageEvent) {
+        when (event.eventType) {
+            vn.io.tannhatcms.smartkey.ble.EventType.BT_UI_CHANGED -> updateUIByDeviceState()
+            vn.io.tannhatcms.smartkey.ble.EventType.BT_DISCONNECTED -> updateUIByDeviceState()
+            vn.io.tannhatcms.smartkey.ble.EventType.BT_LOCK_CHANGE -> onLockValueChanged()
+            vn.io.tannhatcms.smartkey.ble.EventType.BT_BATTERY_GET -> updateBatteryUI()
+            vn.io.tannhatcms.smartkey.ble.EventType.BT_PWD_DEFAULT -> showDefaultPwdDialog()
+            else -> {}
+        }
+    }
+
+    private var pwdDialogShowing = false
+
+    private fun showDefaultPwdDialog() {
+        if (pwdDialogShowing || activity == null || !isAdded) {
+            return
+        }
+        pwdDialogShowing = true
+        AlertDialog.Builder(requireActivity())
+            .setTitle(R.string.pwd_default_title)
+            .setMessage(R.string.pwd_default_msg)
+            .setCancelable(false)
+            .setPositiveButton(R.string.pwd_default_goto) { _, _ ->
+                pwdDialogShowing = false
+                androidx.navigation.Navigation.findNavController(
+                    requireActivity(),
+                    R.id.nav_host_fragment_activity_main
+                ).navigate(R.id.navigation_dashboard)
+            }
+            .setNegativeButton(R.string.button_cancle) { _, _ -> pwdDialogShowing = false }
+            .show()
+    }
+
+    private fun showBiometricEnginePrompt() {
+        if (activity == null || !isAdded) {
+            return
+        }
+        val info = BiometricPrompt.PromptInfo.Builder()
+            .setTitle(getString(R.string.biometric_title))
+            .setSubtitle(getString(R.string.biometric_subtitle))
+            .setNegativeButtonText(getString(R.string.button_cancle))
+            .build()
+        BiometricPrompt(
+            requireActivity(),
+            ContextCompat.getMainExecutor(requireContext()),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    MyApplication.getInstance().sendQuickCommand(MyApplication.CMD_ENGINE)
+                    if (context != null) {
+                        Toast.makeText(context, R.string.quick_action_sent, Toast.LENGTH_SHORT).show()
+                    }
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    if (context != null) {
+                        Toast.makeText(context, errString, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        ).authenticate(info)
+    }
+
+    fun updateBatteryUI() {
+        if (MyApplication.getInstance().hasBattery) {
+            val batteryView = rootView!!.findViewById<View>(R.id.batteryView) as vn.io.tannhatcms.smartkey.ui.views.BatteryView
+            batteryView.setPower(MyApplication.getInstance().batteryLevel)
+            batteryView.visibility = View.VISIBLE
+            val batteryText = rootView!!.findViewById<View>(R.id.batteryText2) as TextView
+            batteryText.visibility = View.VISIBLE
+            batteryText.text = MyApplication.getInstance().batteryV + "V"
+        }
+    }
+
+    fun updateUIByDeviceState() {
+        Log.e("刷新界面111", "onMessageEvent")
+        val root = rootView ?: return
+        val mySwitch: LenzeSwitch = MyApplication.getInstance().lenzeSwitch
+        if (MyApplication.getInstance().lenzeSwitch.bleConnected == true) {
+            (root.findViewById<View>(R.id.bleButton) as ImageView).setImageResource(R.drawable.ble_on_car8)
+            if (mySwitch.isAutoOpenAndClose) {
+                autoCheckBox?.setImageResource(R.drawable.car10_net_sel)
+                textViewPKE?.visibility = View.VISIBLE
+            } else {
+                autoCheckBox?.setImageResource(R.drawable.car10_net_nor)
+                textViewPKE?.visibility = View.INVISIBLE
+            }
+        } else {
+            (root.findViewById<View>(R.id.bleButton) as ImageView).setImageResource(R.drawable.ble_off_car8)
+            autoCheckBox?.setImageResource(R.drawable.car10_net_nor)
+            textViewPKE?.visibility = View.INVISIBLE
+        }
+        (root.findViewById<View>(R.id.state2) as TextView).text =
+            if (mySwitch.isLocked) "关锁状态" else "开锁状态"
+        (root.findViewById<View>(R.id.state3) as TextView).text =
+            if (mySwitch.isAccIsOn) "ACC打开" else "ACC关闭"
+        (root.findViewById<View>(R.id.state4) as TextView).text =
+            if (mySwitch.isCarDoorIsopen) "车门打开" else "车门关闭"
+        (root.findViewById<View>(R.id.state5) as TextView).text =
+            if (mySwitch.isShefang) "车设防中" else "车撤防中"
+        (root.findViewById<View>(R.id.state6) as TextView).text =
+            if (mySwitch.isCarWoring) "车启动中" else "车熄火中"
+        (root.findViewById<View>(R.id.state7) as TextView).text =
+            if (mySwitch.isAutoOpenAndClose) "自动开关锁" else "手动开关锁"
+        // Bike-dependent header: Wave -> Honda logo image; else the text logo.
+        val isWave = AppSetting.getInstance().isBikeWave()
+        Log.e("TitleLogo", "isWave=$isWave logoString=${AppSetting.getInstance().logoString}")
+        val titleLogo = root.findViewById<View>(R.id.iv_title_logo)
+        titleLogo.visibility = if (isWave) View.VISIBLE else View.GONE
+        val titleText = root.findViewById<View>(R.id.tv_title) as TextView
+        titleText.visibility = View.VISIBLE
+        titleText.text = AppSetting.getInstance().logoString
+            .ifEmpty { root.context.getString(R.string.app_name) }
+        if (mySwitch.bleConnected != true) {
+            (root.findViewById<View>(R.id.iv_lock) as ImageView).setImageResource(R.drawable.iv_lock_src)
+            (root.findViewById<View>(R.id.iv_unlock) as ImageView).setImageResource(R.drawable.iv_unlock_src)
+            return
+        }
+        if (!shouldUpdateLokState) {
+            return
+        }
+        val lock = root.findViewById<View>(R.id.iv_lock) as ImageView
+        val unlock = root.findViewById<View>(R.id.iv_unlock) as ImageView
+        if (mySwitch.isLocked) {
+            lock.setImageResource(R.drawable.iv_lock_src_red)
+            unlock.setImageResource(R.drawable.iv_unlock_src)
+        } else {
+            lock.setImageResource(R.drawable.iv_lock_src)
+            unlock.setImageResource(R.drawable.iv_unlock_src_red)
+        }
+    }
+
+    fun onLockValueChanged() {
+        val mySwitch: LenzeSwitch = MyApplication.getInstance().lenzeSwitch
+        if (shouldUpdateLokState && MyApplication.getInstance().lenzeSwitch.bleConnected == true) {
+            val lock = rootView!!.findViewById<View>(R.id.iv_lock) as ImageView
+            val unlock = rootView!!.findViewById<View>(R.id.iv_unlock) as ImageView
+            if (mySwitch.isLocked) {
+                splashLight()
+                restoreCarBg()
+                lock.setImageResource(R.drawable.iv_lock_src_red)
+                unlock.setImageResource(R.drawable.iv_unlock_src)
+            } else {
+                splashLight()
+                restoreCarBg()
+                lock.setImageResource(R.drawable.iv_lock_src)
+                unlock.setImageResource(R.drawable.iv_unlock_src_red)
+            }
+            if (mySwitch.isAccIsOn || mySwitch.isCarWoring) {
+                startCarAnim()
+            } else {
+                restoreCarBg()
+            }
+        }
+    }
+
+    fun startPress(sendValue: Int) {
+    }
+
+    fun stopPress() {
+        handlerTimer.removeCallbacks(runnable)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        mediaPlayer?.release()
+        mediaPlayer = null
+    }
+
+    private fun playSound(resId: Int, count: Int, repeatCount: Int) {
+        if (!AppSetting.getInstance().isOpenSound) {
+            return
+        }
+        if (count == 1) {
+            try {
+                if (!cacheSound.contains(resId)) {
+                    stopPlaySound()
+                    cacheSound.add(resId)
+                } else if (count > 1 && !cacheSound.contains(resId)) {
+                    return
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                return
+            }
+        } else if (count > 1) {
+            return
+        }
+        try {
+            val player = mediaPlayer ?: return
+            val context = context ?: return
+            player.reset()
+            player.setDataSource(context, Uri.parse("android.resource://" + context.packageName + "/" + resId))
+            player.setOnCompletionListener {
+                if (!cacheSound.contains(resId)) {
+                    return@setOnCompletionListener
+                }
+                val tmpCount = count + 1
+                if (tmpCount <= repeatCount) {
+                    playSound(resId, tmpCount, repeatCount)
+                } else {
+                    cacheSound.clear()
+                }
+            }
+            player.prepare()
+            player.start()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    private fun stopPlaySound() {
+        val player = mediaPlayer ?: return
+        if (player.isPlaying) {
+            player.stop()
+            cacheSound.clear()
+        }
+    }
+
+    private fun ivLockPress() {
+        handler.postDelayed({ if (ivLock) Log.e("长按", "iv_lock") }, longPressTime.toLong())
+    }
+
+    private fun ivUnlockPress() {
+        handler.postDelayed({ if (ivUnlock) Log.e("长按", "iv_unlock") }, longPressTime.toLong())
+    }
+
+    private fun ivFindCarPress() {
+        handler.postDelayed({ if (ivFindCar) Log.e("长按", "iv_find_car") }, longPressTime.toLong())
+    }
+
+    private fun ivMutePress() {
+        handler.postDelayed({ if (ivMute) Log.e("长按", "iv_mute") }, longPressTime.toLong())
+    }
+
+    private fun ivStartPress() {
+        handler.postDelayed({ if (ivStart) Log.e("长按", "iv_start") }, longPressTime.toLong())
+    }
+
+    private fun ivMotoCarPress() {
+        handler.postDelayed({
+            if (isMotoCar) {
+                Log.e("长按", "iv_moto_Car")
+                val root = rootView ?: return@postDelayed
+                for (id in intArrayOf(R.id.state2, R.id.state3, R.id.state4, R.id.state5, R.id.state6, R.id.state7)) {
+                    root.findViewById<View>(id).visibility = View.VISIBLE
+                }
+            }
+        }, longPressTime.toLong())
+    }
+
+    override fun onTouch(view: View, motionEvent: MotionEvent): Boolean {
+        if (motionEvent.action == MotionEvent.ACTION_DOWN) {
+            Log.e("点击", "按下")
+            when (view.id) {
+                R.id.btn_power -> {
+                    if (MyApplication.isConnected()) {
+                        MyApplication.getInstance().sendQuickCommand(MyApplication.CMD_POWER)
+                        Toast.makeText(context, R.string.quick_action_sent, Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, R.string.device_no_connect, Toast.LENGTH_SHORT).show()
+                    }
+                }
+                R.id.bleButton -> {
+                    startActivity(Intent(context, BleListActivity::class.java))
+                }
+                R.id.iv_find_car -> {
+                    (rootView!!.findViewById<View>(R.id.iv_find_car) as ImageView)
+                        .setImageResource(R.drawable.iv_findcar_src_nor)
+                    ivFindCar = true
+                    Log.e("iv_find_car", "iv_find_car")
+                    splashLight()
+                    restoreCarBg()
+                    MyApplication.getInstance().sendDataToBle(byteArrayOf(-91, 1, 4, 4))
+                    ivFindCarPress()
+                    startPress(4)
+                }
+                R.id.iv_lock -> {
+                    shouldUpdateLokState = false
+                    playSound(R.raw.bi_lock, 1, 1)
+                    Log.e("iv_lock", "iv_lock")
+                    ivLock = true
+                    splashLight()
+                    updateUIByDeviceState()
+                    MyApplication.getInstance().sendDataToBle(byteArrayOf(-91, 1, 2, 2))
+                    ivLockPress()
+                    startPress(2)
+                    (rootView!!.findViewById<View>(R.id.iv_lock) as ImageView)
+                        .setImageResource(R.drawable.iv_lock_src_nor)
+                    (rootView!!.findViewById<View>(R.id.iv_unlock) as ImageView)
+                        .setImageResource(R.drawable.iv_unlock_src)
+                }
+                R.id.iv_mute -> {
+                    ivMute = true
+                    Log.e("iv_mute", "iv_mute")
+                    splashLight()
+                    restoreCarBg()
+                    MyApplication.getInstance().sendDataToBle(byteArrayOf(-91, 1, 3, 3))
+                    ivMutePress()
+                    startPress(3)
+                    (rootView!!.findViewById<View>(R.id.iv_mute) as ImageView)
+                        .setImageResource(R.drawable.iv_mute_src_nor)
+                }
+                R.id.iv_start -> {
+                    ivStart = true
+                    (rootView!!.findViewById<View>(R.id.iv_start) as ImageView)
+                        .setBackgroundResource(R.drawable.iv_start2)
+                    Log.e("iv_start", "iv_start")
+                    splashLight()
+                    restoreCarBg()
+                    if (AppSetting.getInstance().isBiometricOn) {
+                        showBiometricEnginePrompt()
+                    } else {
+                        MyApplication.getInstance().sendDataToBle(byteArrayOf(-91, 1, 6, 6))
+                        ivStartPress()
+                        startPress(6)
+                    }
+                }
+                R.id.iv_unlock -> {
+                    shouldUpdateLokState = false
+                    ivUnlock = true
+                    playSound(R.raw.bibi_unlock, 1, 1)
+                    splashLight()
+                    updateUIByDeviceState()
+                    MyApplication.getInstance().sendDataToBle(byteArrayOf(-91, 1, 1, 1))
+                    ivUnlockPress()
+                    startPress(1)
+                    (rootView!!.findViewById<View>(R.id.iv_lock) as ImageView)
+                        .setImageResource(R.drawable.iv_lock_src)
+                    (rootView!!.findViewById<View>(R.id.iv_unlock) as ImageView)
+                        .setImageResource(R.drawable.iv_unlock_src_nor)
+                }
+                R.id.moto_car -> {
+                    Log.e("点击", "摩托车")
+                    isMotoCar = true
+                    ivMotoCarPress()
+                }
+            }
+        } else if (motionEvent.action == MotionEvent.ACTION_UP) {
+            Log.e("点击", "抬起")
+            when (view.id) {
+                R.id.iv_find_car -> {
+                    (rootView!!.findViewById<View>(R.id.iv_find_car) as ImageView)
+                        .setImageResource(R.drawable.iv_findcar_src)
+                    MyApplication.getInstance().sendDataToBle(byteArrayOf(-91, 1, 20, 20))
+                    stopPress()
+                    ivFindCar = false
+                    Log.e("点击", "3")
+                }
+                R.id.iv_lock -> {
+                    ivLock = false
+                    MyApplication.getInstance().sendDataToBle(byteArrayOf(-91, 1, 18, 18))
+                    Log.e("点击", "1")
+                    stopPress()
+                    shouldUpdateLokState = true
+                    val lockImg = rootView!!.findViewById<View>(R.id.iv_lock) as ImageView
+                    if (MyApplication.getInstance().lenzeSwitch.isLocked &&
+                        MyApplication.getInstance().lenzeSwitch.bleConnected == true
+                    ) {
+                        lockImg.setImageResource(R.drawable.iv_lock_src_red)
+                    } else {
+                        lockImg.setImageResource(R.drawable.iv_lock_src)
+                    }
+                }
+                R.id.iv_mute -> {
+                    (rootView!!.findViewById<View>(R.id.iv_mute) as ImageView)
+                        .setImageResource(R.drawable.iv_mute_src_press)
+                    MyApplication.getInstance().sendDataToBle(byteArrayOf(-91, 1, 19, 19))
+                    stopPress()
+                    ivMute = false
+                    Log.e("点击", "4")
+                }
+                R.id.iv_start -> {
+                    (rootView!!.findViewById<View>(R.id.iv_start) as ImageView)
+                        .setBackgroundResource(R.drawable.iv_start1)
+                    MyApplication.getInstance().sendDataToBle(byteArrayOf(-91, 1, 22, 22))
+                    stopPress()
+                    Log.e("点击", "5")
+                    ivStart = false
+                }
+                R.id.iv_unlock -> {
+                    MyApplication.getInstance().sendDataToBle(byteArrayOf(-91, 1, 17, 17))
+                    ivUnlock = false
+                    stopPress()
+                    Log.e("点击", "2")
+                    shouldUpdateLokState = true
+                    val unlockImg = rootView!!.findViewById<View>(R.id.iv_unlock) as ImageView
+                    if (!MyApplication.getInstance().lenzeSwitch.isLocked &&
+                        MyApplication.getInstance().lenzeSwitch.bleConnected == true
+                    ) {
+                        unlockImg.setImageResource(R.drawable.iv_unlock_src_red)
+                    } else {
+                        unlockImg.setImageResource(R.drawable.iv_unlock_src)
+                    }
+                }
+                R.id.moto_car -> {
+                    stopPress()
+                    Log.e("点击", "抬起")
+                    isMotoCar = false
+                }
+            }
+        }
+        return true
+    }
+}

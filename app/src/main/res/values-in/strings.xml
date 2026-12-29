@@ -1,0 +1,55 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="appInfo">Informasi versi aplikasi</string>
+    <string name="app_bind">Aplikasi memiliki perangkat yang terhubung:</string>
+    <string name="app_bind_tip2">Silakan klik nomor perangkat Bluetooth di bawah untuk cocok!</string>
+    <string name="app_bind_tip3">Harap selesaikan koneksi dengan perangkat berikut di pengaturan telepon:</string>
+    <string name="app_name">bdb-car</string>
+    <string name="app_unbind">Aplikasi tidak terhubung ke perangkat</string>
+    <string name="auto_lock">Buka kunci secara otomatis</string>
+    <string name="auto_lock2">Buka kunci secara otomatis saat memasuki rentang valid Bluetooth</string>
+    <string name="autolock_1">Pengaturan kunci sakelar otomatis</string>
+    <string name="autolock_2">Dekat untuk membuka jarak</string>
+    <string name="autolock_3">Jarak dari kunci sakelar</string>
+    <string name="button_cancle">Membatalkan</string>
+    <string name="button_confirm">Tentu</string>
+    <string name="chang_pwd_tip">Harap ubah kata sandi awal tepat waktu</string>
+    <string name="device_no_connect">Perangkat tidak terhubung</string>
+    <string name="icon_content_description">Ikon Dialog</string>
+    <string name="is_connecting">menghubungkan:</string>
+    <string name="logo_change">Pengaturan Logo Merek</string>
+    <string name="logo_change2">Klik untuk mengatur logo merek (mendukung Bahasa Mandarin)</string>
+    <string name="logo_change3">Silakan masukkan LOGO merek</string>
+    <string name="logo_change4">Silakan masukkan LOGO merek di sini</string>
+    <string name="name_change">Pengaturan nama perangkat</string>
+    <string name="name_change2">Klik untuk mengatur nama perangkat</string>
+    <string name="name_change3">Silakan masukkan nama perangkat baru</string>
+    <string name="name_invalid_tips">Nama perangkat yang dimasukkan tidak valid</string>
+    <string name="name_modify_l_tips">Modifikasi nama perangkat gagal</string>
+    <string name="name_modify_s_tips">Berhasil, mungkin perlu dimulai ulang agar berlaku</string>
+    <string name="no_chinese">"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ`¬!£$%^*()~=#{}[];':,./?/*-_+&lt;&gt;@&amp;"</string>
+    <string name="opt_sound">Perintah operasi</string>
+    <string name="password_toggle_content_description">Tampilkan sandi</string>
+    <string name="pw_modify_s_tips">Kata sandi berhasil diubah</string>
+    <string name="pw_tips">Silakan masukkan kata sandi 6 digit</string>
+    <string name="pwd_change">ganti kata sandi</string>
+    <string name="pwd_change2">Ubah kata sandi perangkat</string>
+    <string name="pwd_change3">ganti kata sandi</string>
+    <string name="pwd_change4">Silakan masukkan kata sandi lama</string>
+    <string name="pwd_change44">Silakan masukkan kata sandi lama</string>
+    <string name="pwd_change5">Klik di sini untuk memasukkan kata sandi lama</string>
+    <string name="pwd_change6">Silakan masukkan kata sandi baru</string>
+    <string name="pwd_change7">Klik di sini untuk memasukkan kata sandi baru</string>
+    <string name="refresh">Menyegarkan</string>
+    <string name="scan_device">Match Bluetooth</string>
+    <string name="set_pw_l_tips">Gagal menyetel kata sandi</string>
+    <string name="set_pw_s_tips">Berhasil, harap ikat ulang perangkat. Kata sandi baru adalah:</string>
+    <string name="share_pwd">Silakan bagikan kata sandi pasangan 6 digit berikut dengan teman-teman Anda</string>
+    <string name="study_key">Pelajari kunci kode</string>
+    <string name="tip_bt_1">Silakan hubungi telepon bluetooth</string>
+    <string name="tip_bt_2">Koneksi antara ponsel dan perangkat perlu mengaktifkan Bluetooth ponsel, silakan aktifkan Bluetooth ponsel</string>
+    <string name="tip_loc_1">Harap aktifkan izin penargetan</string>
+    <string name="tip_loc_2">Koneksi Bluetooth memerlukan izin lokasi yang tidak jelas, izinkan APLIKASI untuk menggunakan izin lokasi</string>
+    <string name="title_dashboard">mempersiapkan</string>
+    <string name="title_home">kontrol</string>
+</resources>

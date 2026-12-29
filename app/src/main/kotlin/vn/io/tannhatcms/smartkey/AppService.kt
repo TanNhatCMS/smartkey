@@ -1,0 +1,362 @@
+package vn.io.tannhatcms.smartkey
+
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.location.Location
+import android.location.LocationManager
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.SystemClock
+import android.os.Vibrator
+import android.util.Log
+import android.widget.Toast
+import androidx.core.app.NotificationCompat
+import vn.io.tannhatcms.smartkey.R
+import com.inuker.bluetooth.library.connect.response.BleReadRssiResponse
+import vn.io.tannhatcms.smartkey.ble.EventType
+import vn.io.tannhatcms.smartkey.ble.MessageEvent
+import vn.io.tannhatcms.smartkey.ble.MyApplication
+import org.greenrobot.eventbus.EventBus
+import org.greenrobot.eventbus.Subscribe
+import org.greenrobot.eventbus.ThreadMode
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * Long-lived service: keeps the shake gesture listener of the original app,
+ * and now also runs the BLE foreground notification with quick actions,
+ * walk-away auto lock, park-location capture and the floating control bubble.
+ */
+class AppService : Service() {
+    private var lastUpdateTime: Long = 0
+    private var sensorManager: SensorManager? = null
+    private var shaking = false
+    private var shakeListening = false
+    private val handler = Handler()
+    private var walkAwayMiss = 0
+    private var walkAwayPolling = false
+
+
+    private val sensorEventListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            val currentUpdateTime = System.currentTimeMillis()
+            val timeInterval = currentUpdateTime - lastUpdateTime
+            if (timeInterval > 800) {
+                lastUpdateTime = currentUpdateTime
+                if (event.sensor.type == 1) {
+                    val x = event.values[0]
+                    val y = event.values[1]
+                    val z = event.values[2]
+                    if ((Math.abs(x) > 17.0f || Math.abs(y) > 17.0f || Math.abs(z) > 17.0f) && !shaking) {
+                        shaking = true
+                        if (AppSetting.getInstance().isShakeOn) {
+                            val vibrator = getSystemService(VIBRATOR_SERVICE) as Vibrator
+                            vibrator.vibrate(800L)
+                            MyApplication.getInstance().onShakeClick()
+                        }
+                        shaking = false
+                    }
+                }
+            }
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) {}
+    }
+
+    private val walkAwayRunnable = object : Runnable {
+        override fun run() {
+            if (!walkAwayPolling) {
+                return
+            }
+            if (AppSetting.getInstance().isWalkAwayLockOn && MyApplication.isConnected()) {
+                MyApplication.getInstance().bluetoothClient!!.readRssi(
+                    AppSetting.getInstance().bindMac
+                ) { code, rssi ->
+                    if (code != 0 || rssi == null) {
+                        return@readRssi
+                    }
+                    Log.e("WalkAway", "rssi=$rssi")
+                    if (rssi < WALKAWAY_RSSI_THRESHOLD) {
+                        walkAwayMiss++
+                    } else {
+                        walkAwayMiss = 0
+                    }
+                    if (walkAwayMiss >= WALKAWAY_MISS_LIMIT) {
+                        walkAwayMiss = 0
+                        MyApplication.getInstance().sendQuickCommand(MyApplication.CMD_LOCK)
+                        Toast.makeText(this@AppService, R.string.walkaway_locked_toast, Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+            handler.postDelayed(this, WALKAWAY_POLL_MS)
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        registSensorIfNeed()
+        startForegroundWithNotification()
+        EventBus.getDefault().register(this)
+        if (AppSetting.getInstance().isWalkAwayLockOn) {
+            startWalkAwayPoll()
+        }
+        scheduleWatchdog()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // START_STICKY: system restarts the service after it is killed;
+        // intent is null on such restarts. Re-arm the watchdog each time.
+        scheduleWatchdog()
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        EventBus.getDefault().unregister(this)
+        stopWalkAwayPoll()
+        super.onDestroy()
+    }
+
+    private fun registSensorIfNeed() {
+        if (!shakeListening && sensorManager != null) {
+            shakeListening = true
+            sensorManager!!.registerListener(
+                sensorEventListener,
+                sensorManager!!.getDefaultSensor(Sensor.TYPE_ACCELEROMETER),
+                SensorManager.SENSOR_DELAY_GAME
+            )
+        }
+    }
+
+    private fun startForegroundWithNotification() {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= 26) {
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                getString(R.string.notif_channel_name),
+                NotificationManager.IMPORTANCE_DEFAULT
+            )
+            channel.setShowBadge(false)
+            nm.createNotificationChannel(channel)
+        }
+        val notif = buildNotification()
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+            } else {
+                startForeground(NOTIF_ID, notif)
+            }
+        } catch (e: SecurityException) {
+            // runtime BLUETOOTH_CONNECT not granted yet (fresh install):
+            // fall back to dataSync type which has no runtime requirement
+            if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            } else {
+                startForeground(NOTIF_ID, notif)
+            }
+        }
+    }
+
+    private fun buildNotification(): Notification {
+        val device = AppSetting.getInstance().bindDeviceName
+        val text = if (MyApplication.isConnected()) getString(R.string.notif_connected, device)
+        else getString(R.string.notif_waiting, device)
+
+        // Small icon: Wave selected -> the bike PNG (Samsung OneUI renders the
+        // colored bike; stock Android renders its alpha as a white silhouette).
+        val smallIconRes = if (AppSetting.getInstance().isBikeWave()) {
+            R.drawable.ic_wave_notif
+        } else {
+            R.drawable.ic_notif_bike
+        }
+
+        // YouTube-Music-style: 3 icon-only control buttons via MediaStyle.
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(smallIconRes)
+            .setContentTitle(getString(R.string.notif_title))
+            .setContentText(text)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(
+                PendingIntent.getActivity(
+                    this, 0,
+                    Intent(this, MainActivity::class.java),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+            )
+            .addAction(R.drawable.ic_act_unlock, getString(R.string.shortcut_unlock), actionIntent(MyApplication.CMD_UNLOCK, 2))
+            .addAction(R.drawable.ic_act_lock, getString(R.string.shortcut_lock), actionIntent(MyApplication.CMD_LOCK, 1))
+            .addAction(R.drawable.ic_act_power, getString(R.string.shortcut_power), actionIntent(MyApplication.CMD_POWER, 4))
+            .addAction(R.drawable.ic_act_find, getString(R.string.widget_find), actionIntent(MyApplication.CMD_FIND, 3))
+            .setStyle(
+                androidx.media.app.NotificationCompat.MediaStyle()
+                    .setShowActionsInCompactView(0, 1, 2)
+            )
+        return builder.build()
+    }
+
+    private fun bikeIconBitmap(): android.graphics.Bitmap =
+        android.graphics.BitmapFactory.decodeResource(resources, bikeIconRes())
+
+    private fun bikeIconRes(): Int =
+        if (AppSetting.getInstance().isBikeWave()) R.drawable.ic_wave_launcher
+        else R.drawable.ic_lancher
+
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    fun onMessageEvent(event: MessageEvent) {
+        val type = event.eventType
+        if (type == EventType.BT_CONNECTED || type == EventType.BT_DISCONNECTED ||
+            type == EventType.BT_UI_CHANGED || type == EventType.BT_LOCK_CHANGE
+        ) {
+            refreshNotification()
+        }
+        if (type == EventType.BT_CONNECTED) {
+            walkAwayMiss = 0
+            if (AppSetting.getInstance().isWalkAwayLockOn) {
+                startWalkAwayPoll()
+            }
+        }
+        if (type == EventType.BT_DISCONNECTED) {
+            stopWalkAwayPoll()
+            saveParkLocation()
+        }
+        vn.io.tannhatcms.smartkey.widget.CarWidgetProvider.updateAll(this)
+    }
+
+    private fun refreshNotification() {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.notify(NOTIF_ID, buildNotification())
+    }
+
+    private fun scheduleWatchdog() {
+        try {
+            val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val i = Intent(this, WatchdogReceiver::class.java)
+            i.action = "vn.io.tannhatcms.smartkey.WATCHDOG"
+            val pi = PendingIntent.getBroadcast(
+                this, 0, i,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val interval = 15 * 60 * 1000L
+            am.setInexactRepeating(
+                AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                SystemClock.elapsedRealtime() + interval, interval, pi
+            )
+        } catch (e: Exception) {
+            Log.e("AppService", "watchdog schedule failed: $e")
+        }
+    }
+
+    private fun startWalkAwayPoll() {
+        if (walkAwayPolling) {
+            return
+        }
+        walkAwayPolling = true
+        handler.postDelayed(walkAwayRunnable, WALKAWAY_POLL_MS)
+    }
+
+    private fun stopWalkAwayPoll() {
+        walkAwayPolling = false
+        walkAwayMiss = 0
+    }
+
+    private fun saveParkLocation() {
+        Thread {
+            captureParkLocationInternal(applicationContext)
+        }.start()
+    }
+
+    private fun actionIntent(cmd: Int, requestCode: Int): PendingIntent {
+        val intent = Intent(this, NotificationActionReceiver::class.java)
+        intent.action = "vn.io.tannhatcms.smartkey.NOTIF_ACTION"
+        intent.putExtra("cmd", cmd)
+        return PendingIntent.getBroadcast(
+            this, requestCode, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    companion object {
+        private const val CHANNEL_ID = "bdb_ble_service_v2"
+        private const val NOTIF_ID = 1001
+        private const val WALKAWAY_RSSI_THRESHOLD = -80
+        private const val WALKAWAY_MISS_LIMIT = 3
+        private const val WALKAWAY_POLL_MS = 10000L
+
+        /** Capture the parked-bike location now (UI-safe; runs on a worker thread). */
+        @JvmStatic
+        fun captureParkLocationNow() {
+            if (!MyApplication.isCreated) {
+                return
+            }
+            Thread { captureParkLocationInternal(MyApplication.getInstance().applicationContext) }.start()
+        }
+        private fun captureParkLocationInternal(context: Context) {
+        if (!AppSetting.getInstance().isParkLocationOn) {
+            return
+        }
+        try {
+            val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+            var best: Location? = null
+            for (provider in lm.getProviders(true)) {
+                val loc = lm.getLastKnownLocation(provider)
+                if (loc != null && (best == null || loc.time > best.time)) {
+                    best = loc
+                }
+            }
+            if (best == null) {
+                // no last-known fix: request a single active update (up to 8s)
+                val latch = java.util.concurrent.CountDownLatch(1)
+                val listener = object : android.location.LocationListener {
+                    override fun onLocationChanged(loc: Location) {
+                        if (best == null) best = loc
+                        latch.countDown()
+                    }
+                    override fun onProviderDisabled(p: String) {}
+                    override fun onProviderEnabled(p: String) {}
+                    @Deprecated("Deprecated in Java")
+                    override fun onStatusChanged(p: String, s: Int, e: android.os.Bundle?) {}
+                }
+                for (provider in lm.getProviders(true)) {
+                    try {
+                        lm.requestSingleUpdate(provider, listener, null)
+                    } catch (ignored: Exception) {
+                    }
+                }
+                latch.await(8, java.util.concurrent.TimeUnit.SECONDS)
+                try {
+                    lm.removeUpdates(listener)
+                } catch (ignored: Exception) {
+                }
+            }
+            val found = best
+            if (found != null) {
+                AppSetting.getInstance().setParkLocation(
+                    found.latitude.toFloat(), found.longitude.toFloat(),
+                    System.currentTimeMillis()
+                )
+                Log.e("ParkLocation", "saved ${found.latitude},${found.longitude}")
+            } else {
+                Log.e("ParkLocation", "no location available")
+            }
+        } catch (e: SecurityException) {
+            Log.e("ParkLocation", "no location permission")
+        }
+    }
+    }
+}

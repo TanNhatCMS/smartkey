@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <permission-group android:name="vn.io.tannhatcms.smartkey.andpermission"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.BLUETOOTH"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera.autofocus"/>
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+    <permission
+        android:name="vn.io.tannhatcms.smartkey.andpermission.bridge"
+        android:protectionLevel="signature"
+        android:permissionGroup="vn.io.tannhatcms.smartkey.andpermission"/>
+    <uses-permission android:name="vn.io.tannhatcms.smartkey.andpermission.bridge"/>
+    <uses-feature
+        android:name="android.hardware.bluetooth_le"
+        android:required="true"/>
+    <application
+        android:theme="@style/Theme.Bdb"
+        android:label="@string/app_name"
+        android:icon="@drawable/ic_lancher"
+        android:name="vn.io.tannhatcms.smartkey.ble.MyApplication"
+        android:persistent="true"
+        android:allowBackup="true"
+        android:supportsRtl="true"
+        android:extractNativeLibs="true"
+        android:appComponentFactory="androidx.core.app.CoreComponentFactory">
+        <activity
+            android:name="vn.io.tannhatcms.smartkey.ui.debug.DebugActivity"
+            android:exported="false"/>
+        <service
+            android:name="vn.io.tannhatcms.smartkey.AppService"
+            android:enabled="true"
+            android:exported="true"
+            android:foregroundServiceType="connectedDevice|dataSync"/>
+        <receiver
+            android:name="vn.io.tannhatcms.smartkey.NotificationActionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="vn.io.tannhatcms.smartkey.ACTION_LOCK"/>
+                <action android:name="vn.io.tannhatcms.smartkey.ACTION_UNLOCK"/>
+                <action android:name="vn.io.tannhatcms.smartkey.ACTION_FIND"/>
+                <action android:name="vn.io.tannhatcms.smartkey.ACTION_MUTE"/>
+                <action android:name="vn.io.tannhatcms.smartkey.ACTION_START"/>
+                <action android:name="vn.io.tannhatcms.smartkey.ACTION_POWER"/>
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name="vn.io.tannhatcms.smartkey.widget.CarWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+                <action android:name="vn.io.tannhatcms.smartkey.WIDGET_REFRESH"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_car_control_info"/>
+        </receiver>
+        <receiver
+            android:name="vn.io.tannhatcms.smartkey.WatchdogReceiver"
+            android:enabled="true"
+            android:exported="false"/>
+        <receiver
+            android:name="vn.io.tannhatcms.smartkey.BootReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
+            </intent-filter>
+        </receiver>
+        <activity
+            android:name="vn.io.tannhatcms.smartkey.QuickActionActivity"
+            android:exported="true"
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:theme="@style/Permission.Theme.Activity.Transparent"/>
+        <activity
+            android:name="vn.io.tannhatcms.smartkey.BleListActivity"
+            android:exported="true"/>
+        <activity
+            android:name="vn.io.tannhatcms.smartkey.MainActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"/>
+        <!-- Launcher icon switches between default and Wave via
+             PackageManager.setComponentEnabledSetting (bike image pref). -->
+        <activity-alias
+            android:name="vn.io.tannhatcms.smartkey.LauncherDefault"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@drawable/ic_lancher"
+            android:label="@string/app_name"
+            android:targetActivity="vn.io.tannhatcms.smartkey.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts"/>
+        </activity-alias>
+        <activity-alias
+            android:name="vn.io.tannhatcms.smartkey.LauncherWave"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_wave_launcher"
+            android:label="@string/app_name"
+            android:targetActivity="vn.io.tannhatcms.smartkey.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts"/>
+        </activity-alias>
+        <activity android:name="vn.io.tannhatcms.smartkey.ui.debug.BleLogActivity"/>
+
+        <service
+            android:name="com.yanzhenjie.permission.bridge.BridgeService"
+            android:permission="vn.io.tannhatcms.smartkey.andpermission.bridge"
+            android:exported="false"
+            android:process=":permission">
+            <intent-filter>
+                <action android:name="vn.io.tannhatcms.smartkey.andpermission.bridge"/>
+            </intent-filter>
+        </service>
+        <activity
+            android:theme="@style/Permission.Theme.Activity.Transparent"
+            android:name="com.yanzhenjie.permission.bridge.BridgeActivity"
+            android:permission="vn.io.tannhatcms.smartkey.andpermission.bridge"
+            android:exported="false"
+            android:process=":permission"
+            android:configChanges="orientation"/>
+        <provider
+            android:name="com.yanzhenjie.permission.FileProvider"
+            android:exported="false"
+            android:authorities="vn.io.tannhatcms.smartkey.file.path.share"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/permission_file_paths"/>
+        </provider>
+        <service android:name="com.inuker.bluetooth.library.BluetoothService"/>
+    </application>
+</manifest>

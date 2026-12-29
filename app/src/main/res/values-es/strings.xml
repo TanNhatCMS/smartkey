@@ -1,0 +1,55 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="appInfo">Información de la versión de la aplicación</string>
+    <string name="app_bind">La aplicación tiene dispositivos conectados:</string>
+    <string name="app_bind_tip2">¡Por favor, haga clic en el número de dispositivo Bluetooth de abajo para coincidir!</string>
+    <string name="app_bind_tip3">Complete la conexión con los siguientes dispositivos en la configuración del teléfono:</string>
+    <string name="app_name">bdb-car</string>
+    <string name="app_unbind">La aplicación no está conectada al dispositivo</string>
+    <string name="auto_lock">Desbloquear automáticamente</string>
+    <string name="auto_lock2">Desbloqueo automático al ingresar al rango válido de Bluetooth</string>
+    <string name="autolock_1">Ajuste de bloqueo automático del interruptor</string>
+    <string name="autolock_2">Cerca de la distancia de desbloqueo</string>
+    <string name="autolock_3">Distancia desde el bloqueo del interruptor</string>
+    <string name="button_cancle">Cancelar</string>
+    <string name="button_confirm">Seguro</string>
+    <string name="chang_pwd_tip">Por favor cambie la contraseña inicial a tiempo</string>
+    <string name="device_no_connect">Dispositivo no conectado</string>
+    <string name="icon_content_description">Icono del cuadro de diálogo</string>
+    <string name="is_connecting">conectando:</string>
+    <string name="logo_change">Configuración del logotipo de la marca</string>
+    <string name="logo_change2">Haga clic para configurar el logotipo de la marca (compatible con chino)</string>
+    <string name="logo_change3">Por favor ingrese el LOGOTIPO de la marca</string>
+    <string name="logo_change4">Introduzca aquí el LOGOTIPO de la marca</string>
+    <string name="name_change">Configuración del nombre del dispositivo</string>
+    <string name="name_change2">Haga clic para establecer el nombre del dispositivo</string>
+    <string name="name_change3">Ingrese un nuevo nombre de dispositivo</string>
+    <string name="name_invalid_tips">Se ingresó un nombre de dispositivo no válido</string>
+    <string name="name_modify_l_tips">No se pudo modificar el nombre del dispositivo</string>
+    <string name="name_modify_s_tips">Éxito, es posible que deba reiniciarse para que surta efecto</string>
+    <string name="no_chinese">"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ`¬!£$%^*()~=#{}[];':,./?/*-_+&lt;&gt;@&amp;"</string>
+    <string name="opt_sound">Aviso de operación</string>
+    <string name="password_toggle_content_description">Mostrar contraseña</string>
+    <string name="pw_modify_s_tips">Contraseña modificada con éxito</string>
+    <string name="pw_tips">Por favor ingrese una contraseña de 6 dígitos</string>
+    <string name="pwd_change">cambiar la contraseña</string>
+    <string name="pwd_change2">Cambiar la contraseña del dispositivo</string>
+    <string name="pwd_change3">cambiar la contraseña</string>
+    <string name="pwd_change4">Por favor ingrese la contraseña anterior</string>
+    <string name="pwd_change44">Por favor ingrese la contraseña anterior</string>
+    <string name="pwd_change5">Haga clic aquí para ingresar la contraseña anterior</string>
+    <string name="pwd_change6">Por favor ingrese una nueva contraseña</string>
+    <string name="pwd_change7">Haga clic aquí para ingresar una nueva contraseña</string>
+    <string name="refresh">Actualizar</string>
+    <string name="scan_device">Emparejar Bluetooth</string>
+    <string name="set_pw_l_tips">No se pudo establecer la contraseña</string>
+    <string name="set_pw_s_tips">Éxito, vuelve a vincular el dispositivo. La nueva contraseña es:</string>
+    <string name="share_pwd">Comparta la siguiente contraseña de emparejamiento de 6 dígitos con sus amigos</string>
+    <string name="study_key">Aprender clave de código</string>
+    <string name="tip_bt_1">Por favor llame al teléfono bluetooth</string>
+    <string name="tip_bt_2">La conexión entre el teléfono móvil y el dispositivo debe encender el Bluetooth del teléfono móvil, encienda el Bluetooth del teléfono móvil</string>
+    <string name="tip_loc_1">Active los permisos de orientación.</string>
+    <string name="tip_loc_2">La conexión Bluetooth requiere permiso de ubicación difusa, permita que la APLICACIÓN use el permiso de ubicación</string>
+    <string name="title_dashboard">configurar</string>
+    <string name="title_home">control</string>
+</resources>

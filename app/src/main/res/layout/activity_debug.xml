@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:orientation="vertical"
+    android:background="@drawable/bg_screen_theme"
+    android:fitsSystemWindows="true"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <RelativeLayout
+        android:paddingLeft="16dp"
+        android:paddingRight="16dp"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_marginTop="10dp">
+        <ImageView
+            android:id="@id/back"
+            android:padding="6dp"
+            android:src="@drawable/ic_set_back"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_centerVertical="true" />
+        <TextView
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:textColor="@color/settings_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/debug_title"
+            android:layout_centerVertical="true"
+            android:layout_toRightOf="@id/back"
+            android:layout_marginLeft="16dp" />
+    </RelativeLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <LinearLayout
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <LinearLayout
+                android:orientation="vertical"
+                android:background="@drawable/bg_settings_card"
+                android:padding="16dp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <TextView
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/settings_title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/sim_title" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp">
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/sim_connect"
+                        style="@style/SimButton"
+                        android:text="@string/sim_connect" />
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/sim_disconnect"
+                        style="@style/SimButton"
+                        android:layout_marginLeft="10dp"
+                        android:text="@string/sim_disconnect" />
+                </LinearLayout>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp">
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/sim_lock"
+                        style="@style/SimButton"
+                        android:text="@string/sim_lock" />
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/sim_unlock"
+                        style="@style/SimButton"
+                        android:layout_marginLeft="10dp"
+                        android:text="@string/sim_unlock" />
+                </LinearLayout>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp">
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/sim_acc_on"
+                        style="@style/SimButton"
+                        android:text="@string/sim_acc_on" />
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/sim_acc_off"
+                        style="@style/SimButton"
+                        android:layout_marginLeft="10dp"
+                        android:text="@string/sim_acc_off" />
+                </LinearLayout>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp">
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/sim_engine_on"
+                        style="@style/SimButton"
+                        android:text="@string/sim_engine_on" />
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/sim_engine_off"
+                        style="@style/SimButton"
+                        android:layout_marginLeft="10dp"
+                        android:text="@string/sim_engine_off" />
+                </LinearLayout>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp">
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/sim_battery"
+                        style="@style/SimButton"
+                        android:text="@string/sim_battery" />
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/sim_pwd_default"
+                        style="@style/SimButton"
+                        android:layout_marginLeft="10dp"
+                        android:text="@string/sim_pwd_default" />
+                </LinearLayout>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp">
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/sim_pwd_error"
+                        style="@style/SimButton"
+                        android:text="@string/sim_pwd_error" />
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/sim_open_log"
+                        style="@style/SimButton"
+                        android:layout_marginLeft="10dp"
+                        android:text="@string/sim_open_log" />
+                </LinearLayout>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp">
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/sim_fake_scan"
+                        style="@style/SimButton"
+                        android:text="@string/sim_fake_scan" />
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/sim_ph"
+                        style="@style/SimButton"
+                        android:layout_marginLeft="10dp"
+                        android:visibility="invisible"
+                        android:text=" " />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:orientation="vertical"
+                android:background="@drawable/bg_settings_card"
+                android:padding="16dp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp">
+                <TextView
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/settings_title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Gửi lệnh thô (raw)" />
+                <LinearLayout
+                    android:gravity="center_vertical"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp">
+                    <EditText
+                        android:textSize="16sp"
+                        android:textColor="@color/settings_title"
+                        android:id="@id/editText"
+                        android:background="@drawable/bg_dialog_input"
+                        android:padding="10dp"
+                        android:layout_width="100dp"
+                        android:layout_height="50dp"
+                        android:text="255"
+                        android:maxLength="3"
+                        android:digits="0123456789"
+                        android:textAlignment="center" />
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@id/send"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/btn_text_on_accent"
+                        android:background="@drawable/bg_dialog_btn_confirm"
+                        android:layout_width="wrap_content"
+                        android:layout_height="44dp"
+                        android:layout_marginLeft="12dp"
+                        android:paddingLeft="20dp"
+                        android:paddingRight="20dp"
+                        android:text="Send" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="settings_accent">#4DD0E1</color>
+    <color name="settings_section">#4DD0E1</color>
+    <color name="settings_title">#FFFFFF</color>
+    <color name="settings_subtitle">#9E9EA8</color>
+    <color name="settings_divider">#1F9E9EA8</color>
+    <color name="settings_card_bg">#E615161E</color>
+    <color name="settings_card_stroke">#264DD0E1</color>
+    <color name="settings_screen_bg">#12141B</color>
+    <color name="dialog_card_bg">#F015161E</color>
+    <color name="dialog_input_bg">#0D0E13</color>
+    <color name="dialog_text">#FFFFFF</color>
+    <color name="btn_text_on_accent">#0B0C10</color>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="batteryColor" format="color"/>
+    <attr name="batteryOrientation">
+        <enum name="horizontal" value="0"/>
+        <enum name="vertical" value="1"/>
+    </attr>
+    <attr name="batteryPower" format="integer"/>
+    <attr name="lineHeight" format="dimension"/>
+    <declare-styleable name="Battery">
+        <attr name="batteryColor"/>
+        <attr name="batteryOrientation"/>
+        <attr name="batteryPower"/>
+    </declare-styleable>
+</resources>

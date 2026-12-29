@@ -1,0 +1,55 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="appInfo">Информация о версии приложения</string>
+    <string name="app_bind">Приложение подключило устройства:</string>
+    <string name="app_bind_tip2">Щёлкните ниже по номеру устройства Bluetooth для сравнения!</string>
+    <string name="app_bind_tip3">Пожалуйста, завершите соединение со следующими устройствами в настройках телефона:</string>
+    <string name="app_name">bdb-car</string>
+    <string name="app_unbind">Приложение не подключено к устройству</string>
+    <string name="auto_lock">Автоматически разблокировать</string>
+    <string name="auto_lock2">Автоматически разблокировать при вводе допустимого диапазона Bluetooth</string>
+    <string name="autolock_1">Настройка автоматической блокировки переключателя</string>
+    <string name="autolock_2">Близко к разблокировке расстояния</string>
+    <string name="autolock_3">Расстояние от замка переключателя</string>
+    <string name="button_cancle">Отмена</string>
+    <string name="button_confirm">Конечно</string>
+    <string name="chang_pwd_tip">Пожалуйста, своевременно измените первоначальный пароль</string>
+    <string name="device_no_connect">Устройство не подключено</string>
+    <string name="icon_content_description">Значок диалогового окна</string>
+    <string name="is_connecting">подключение:</string>
+    <string name="logo_change">Настройки логотипа бренда</string>
+    <string name="logo_change2">Нажмите, чтобы установить логотип бренда (поддержка китайского языка)</string>
+    <string name="logo_change3">Пожалуйста, введите логотип бренда</string>
+    <string name="logo_change4">Пожалуйста, введите логотип бренда здесь</string>
+    <string name="name_change">Настройка имени устройства</string>
+    <string name="name_change2">Нажмите, чтобы задать имя устройства</string>
+    <string name="name_change3">Пожалуйста, введите новое имя устройства</string>
+    <string name="name_invalid_tips">Введено неверное имя устройства</string>
+    <string name="name_modify_l_tips">Не удалось изменить имя устройства</string>
+    <string name="name_modify_s_tips">Успешно, возможно, потребуется перезапустить, чтобы изменения вступили в силу.</string>
+    <string name="no_chinese">"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ`¬!£$%^*()~=#{}[];':,./?/*-_+&lt;&gt;@&amp;"</string>
+    <string name="opt_sound">Подсказка операции</string>
+    <string name="password_toggle_content_description">Показать пароль</string>
+    <string name="pw_modify_s_tips">Пароль успешно изменен</string>
+    <string name="pw_tips">Пожалуйста, введите 6-значный пароль</string>
+    <string name="pwd_change">Измени пароль</string>
+    <string name="pwd_change2">Изменить пароль устройства</string>
+    <string name="pwd_change3">Измени пароль</string>
+    <string name="pwd_change4">Пожалуйста, введите старый пароль</string>
+    <string name="pwd_change44">Пожалуйста, введите старый пароль</string>
+    <string name="pwd_change5">Нажмите здесь, чтобы ввести старый пароль</string>
+    <string name="pwd_change6">Пожалуйста, введите новый пароль</string>
+    <string name="pwd_change7">Нажмите здесь, чтобы ввести новый пароль</string>
+    <string name="refresh">Обновить</string>
+    <string name="scan_device">согласование Bluetooth</string>
+    <string name="set_pw_l_tips">Не удалось установить пароль</string>
+    <string name="set_pw_s_tips">Успех, повторите привязку устройства. Новый пароль:</string>
+    <string name="share_pwd">Поделитесь с друзьями следующим 6-значным паролем для сопряжения.</string>
+    <string name="study_key">Узнать кодовый ключ</string>
+    <string name="tip_bt_1">Звоните пожалуйста на телефон блютуз</string>
+    <string name="tip_bt_2">Соединение между мобильным телефоном и устройством должно включать Bluetooth мобильного телефона, пожалуйста, включите Bluetooth мобильного телефона</string>
+    <string name="tip_loc_1">Включите разрешения на таргетинг</string>
+    <string name="tip_loc_2">Для подключения Bluetooth требуется разрешение нечеткого определения местоположения. Разрешите приложению использовать разрешение на определение местоположения.</string>
+    <string name="title_dashboard">настраивать</string>
+    <string name="title_home">контроль</string>
+</resources>

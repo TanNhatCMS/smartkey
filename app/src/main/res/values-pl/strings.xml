@@ -1,0 +1,55 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="appInfo">Informacje o wersji aplikacji</string>
+    <string name="app_bind">Aplikacja ma podłączone urządzenia:</string>
+    <string name="app_bind_tip2">Kliknij numer urządzenia Bluetooth poniżej, aby pasować!</string>
+    <string name="app_bind_tip3">Uzupełnij połączenie z następującymi urządzeniami w ustawieniach telefonu:</string>
+    <string name="app_name">bdb-car</string>
+    <string name="app_unbind">Aplikacja nie jest połączona z urządzeniem</string>
+    <string name="auto_lock">Automatycznie odblokuj</string>
+    <string name="auto_lock2">Automatycznie odblokuj po wejściu w prawidłowy zakres Bluetooth</string>
+    <string name="autolock_1">Automatyczne ustawienie blokady przełącznika</string>
+    <string name="autolock_2">Blisko, aby odblokować odległość</string>
+    <string name="autolock_3">Odległość od blokady przełącznika</string>
+    <string name="button_cancle">Anulować</string>
+    <string name="button_confirm">Pewnie</string>
+    <string name="chang_pwd_tip">Zmień początkowe hasło w odpowiednim czasie</string>
+    <string name="device_no_connect">Urządzenie niepodłączone</string>
+    <string name="icon_content_description">Ikona okna</string>
+    <string name="is_connecting">złączony:</string>
+    <string name="logo_change">Ustawienia logo marki</string>
+    <string name="logo_change2">Kliknij, aby ustawić logo marki (obsługa chińskiego)</string>
+    <string name="logo_change3">Proszę wpisać markę LOGO</string>
+    <string name="logo_change4">Wpisz tutaj LOGO marki</string>
+    <string name="name_change">Ustawienie nazwy urządzenia</string>
+    <string name="name_change2">Kliknij, aby ustawić nazwę urządzenia</string>
+    <string name="name_change3">Wprowadź nową nazwę urządzenia</string>
+    <string name="name_invalid_tips">Wprowadzono nieprawidłową nazwę urządzenia</string>
+    <string name="name_modify_l_tips">Modyfikacja nazwy urządzenia nie powiodła się</string>
+    <string name="name_modify_s_tips">Sukces, może być konieczne ponowne uruchomienie, aby odniosło skutek</string>
+    <string name="no_chinese">"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ`¬!£$%^*()~=#{}[];':,./?/*-_+&lt;&gt;@&amp;"</string>
+    <string name="opt_sound">Monit operacji</string>
+    <string name="password_toggle_content_description">Pokaż hasło</string>
+    <string name="pw_modify_s_tips">Hasło zostało pomyślnie zmodyfikowane</string>
+    <string name="pw_tips">Wprowadź 6-cyfrowe hasło</string>
+    <string name="pwd_change">Zmień hasło</string>
+    <string name="pwd_change2">Zmień hasło urządzenia</string>
+    <string name="pwd_change3">Zmień hasło</string>
+    <string name="pwd_change4">Proszę wpisać stare hasło</string>
+    <string name="pwd_change44">Proszę wpisać stare hasło</string>
+    <string name="pwd_change5">Kliknij tutaj, aby wprowadzić stare hasło</string>
+    <string name="pwd_change6">Wprowadź nowe hasło</string>
+    <string name="pwd_change7">Kliknij tutaj, aby wprowadzić nowe hasło</string>
+    <string name="refresh">Odświeżać</string>
+    <string name="scan_device">Dopasuj Bluetooth</string>
+    <string name="set_pw_l_tips">Nie udało się ustawić hasła</string>
+    <string name="set_pw_s_tips">Sukces, proszę ponownie związać urządzenie. Nowe hasło to:</string>
+    <string name="share_pwd">Podziel się ze znajomymi następującym 6-cyfrowym hasłem parowania</string>
+    <string name="study_key">Dowiedz się klucz kodu</string>
+    <string name="tip_bt_1">Zadzwoń na telefon bluetooth</string>
+    <string name="tip_bt_2">Połączenie między telefonem komórkowym a urządzeniem musi włączyć Bluetooth telefonu komórkowego, włącz Bluetooth telefonu komórkowego</string>
+    <string name="tip_loc_1">Włącz uprawnienia kierowania</string>
+    <string name="tip_loc_2">Koneksi Bluetooth memerlukan izin lokasi yang tidak jelas, izinkan APLIKASI untuk menggunakan izin lokasi</string>
+    <string name="title_dashboard">Ustawiać</string>
+    <string name="title_home">kontrola</string>
+</resources>

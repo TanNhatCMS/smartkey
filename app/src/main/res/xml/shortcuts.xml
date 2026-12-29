@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/iv_start1"
+        android:shortcutDisabledMessage="@string/shortcut_disabled"
+        android:shortcutId="engine_start"
+        android:shortcutLongLabel="@string/shortcut_engine"
+        android:shortcutShortLabel="@string/shortcut_engine">
+        <intent
+            android:action="vn.io.tannhatcms.smartkey.QUICK_ACTION"
+            android:targetClass="vn.io.tannhatcms.smartkey.QuickActionActivity"
+            android:targetPackage="vn.io.tannhatcms.smartkey">
+            <extra android:name="cmd" android:value="6"/>
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/iv_unlock_src"
+        android:shortcutDisabledMessage="@string/shortcut_disabled"
+        android:shortcutId="unlock"
+        android:shortcutLongLabel="@string/shortcut_unlock"
+        android:shortcutShortLabel="@string/shortcut_unlock">
+        <intent
+            android:action="vn.io.tannhatcms.smartkey.QUICK_ACTION"
+            android:targetClass="vn.io.tannhatcms.smartkey.QuickActionActivity"
+            android:targetPackage="vn.io.tannhatcms.smartkey">
+            <extra android:name="cmd" android:value="1"/>
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/iv_lock_src"
+        android:shortcutDisabledMessage="@string/shortcut_disabled"
+        android:shortcutId="lock"
+        android:shortcutLongLabel="@string/shortcut_lock"
+        android:shortcutShortLabel="@string/shortcut_lock">
+        <intent
+            android:action="vn.io.tannhatcms.smartkey.QUICK_ACTION"
+            android:targetClass="vn.io.tannhatcms.smartkey.QuickActionActivity"
+            android:targetPackage="vn.io.tannhatcms.smartkey">
+            <extra android:name="cmd" android:value="2"/>
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/iv_findcar_src"
+        android:shortcutDisabledMessage="@string/shortcut_disabled"
+        android:shortcutId="find_car"
+        android:shortcutLongLabel="@string/shortcut_find"
+        android:shortcutShortLabel="@string/shortcut_find">
+        <intent
+            android:action="vn.io.tannhatcms.smartkey.QUICK_ACTION"
+            android:targetClass="vn.io.tannhatcms.smartkey.QuickActionActivity"
+            android:targetPackage="vn.io.tannhatcms.smartkey">
+            <extra android:name="cmd" android:value="4"/>
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_lancher"
+        android:shortcutDisabledMessage="@string/shortcut_disabled"
+        android:shortcutId="power"
+        android:shortcutLongLabel="@string/shortcut_power"
+        android:shortcutShortLabel="@string/shortcut_power">
+        <intent
+            android:action="vn.io.tannhatcms.smartkey.QUICK_ACTION"
+            android:targetClass="vn.io.tannhatcms.smartkey.QuickActionActivity"
+            android:targetPackage="vn.io.tannhatcms.smartkey">
+            <extra android:name="cmd" android:value="5"/>
+        </intent>
+    </shortcut>
+</shortcuts>

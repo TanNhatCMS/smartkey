@@ -1,0 +1,20 @@
+package vn.io.tannhatcms.smartkey.ble
+
+enum class EventType {
+    BT_START_SCAN,
+    BT_END_SCAN,
+    BT_UPDATE_SCAN,
+    BT_CONNECTING,
+    BT_CONNECTED,
+    BT_DISCONNECTED,
+    BT_UI_CHANGED,
+    BT_CHANGE_PWD_SUCCEED,
+    BT_CHANG_PWD_FAILED,
+    BT_LOCK_CHANGE,
+    BT_PWD_ERROR,
+    JUMP_BT_SETTING,
+    BT_BATTERY_GET,
+    STUDY_SUCCEED,
+    BT_PWD_DEFAULT,
+    BT_BUBBLE
+}

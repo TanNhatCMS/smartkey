@@ -1,0 +1,55 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="appInfo">معلومات إصدار التطبيق</string>
+    <string name="app_bind">الأجهزة المتصلة بالتطبيق:</string>
+    <string name="app_bind_tip2">يرجى الضغط على رقم جهاز البلوتوث أدناه للمطابقة!</string>
+    <string name="app_bind_tip3">يرجى إكمال الاتصال مع الأجهزة التالية من إعدادات الهاتف:</string>
+    <string name="app_name">bdb-car</string>
+    <string name="app_unbind">التطبيق غير متصل بالجهاز</string>
+    <string name="auto_lock">الفتح التلقائي</string>
+    <string name="auto_lock2">الفتح تلقائيًا عند دخول نطاق البلوتوث الصالح</string>
+    <string name="autolock_1">إعداد القفل والفتح التلقائي</string>
+    <string name="autolock_2">مسافة الاقتراب للفتح</string>
+    <string name="autolock_3">مسافة الابتعاد للقفل</string>
+    <string name="button_cancle">إلغاء</string>
+    <string name="button_confirm">تأكيد</string>
+    <string name="chang_pwd_tip">يرجى تغيير كلمة المرور الافتراضية في الوقت المناسب</string>
+    <string name="device_no_connect">الجهاز غير متصل</string>
+    <string name="icon_content_description">رمز مربع الحوار</string>
+    <string name="is_connecting">جارٍ الاتصال:</string>
+    <string name="logo_change">إعدادات شعار العلامة</string>
+    <string name="logo_change2">اضغط لتعيين شعار العلامة التجارية (يدعم الصينية)</string>
+    <string name="logo_change3">يرجى إدخال شعار العلامة التجارية</string>
+    <string name="logo_change4">يرجى إدخال شعار العلامة التجارية هنا</string>
+    <string name="name_change">إعداد اسم الجهاز</string>
+    <string name="name_change2">اضغط لتعيين اسم الجهاز</string>
+    <string name="name_change3">يرجى إدخال اسم جهاز جديد</string>
+    <string name="name_invalid_tips">تم إدخال اسم جهاز غير صالح</string>
+    <string name="name_modify_l_tips">فشل تعديل اسم الجهاز</string>
+    <string name="name_modify_s_tips">تم بنجاح، قد يحتاج الأمر إلى إعادة التشغيل ليصبح فعالاً</string>
+    <string name="no_chinese">"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ`¬!£$%^*()~=#{}[];':,./?/*-_+&lt;&gt;@&amp;"</string>
+    <string name="opt_sound">تنبيه التشغيل</string>
+    <string name="password_toggle_content_description">عرض كلمة المرور</string>
+    <string name="pw_modify_s_tips">تم تعديل كلمة المرور بنجاح</string>
+    <string name="pw_tips">يرجى إدخال كلمة مرور مكونة من 6 أرقام</string>
+    <string name="pwd_change">تغيير كلمة المرور</string>
+    <string name="pwd_change2">تغيير كلمة مرور الجهاز</string>
+    <string name="pwd_change3">تغيير كلمة المرور</string>
+    <string name="pwd_change4">يرجى إدخال كلمة المرور القديمة</string>
+    <string name="pwd_change44">يرجى إدخال كلمة المرور</string>
+    <string name="pwd_change5">اضغط هنا لإدخال كلمة المرور القديمة</string>
+    <string name="pwd_change6">يرجى إدخال كلمة مرور جديدة</string>
+    <string name="pwd_change7">اضغط هنا لإدخال كلمة المرور الجديدة</string>
+    <string name="refresh">تحديث</string>
+    <string name="scan_device">مطابقة البلوتوث</string>
+    <string name="set_pw_l_tips">فشل في تعيين كلمة المرور</string>
+    <string name="set_pw_s_tips">تم بنجاح، يرجى إعادة ربط الجهاز. كلمة المرور الجديدة هي:</string>
+    <string name="share_pwd">يرجى مشاركة كلمة المرور المكونة من 6 أرقام التالية مع أصدقائك</string>
+    <string name="study_key">تعلم مفتاح الكود</string>
+    <string name="tip_bt_1">يرجى تشغيل البلوتوث في الهاتف</string>
+    <string name="tip_bt_2">الاتصال بين الهاتف والجهاز يحتاج إلى تشغيل البلوتوث في الهاتف، يرجى تشغيله</string>
+    <string name="tip_loc_1">يرجى تشغيل صلاحيات تحديد الموقع</string>
+    <string name="tip_loc_2">الاتصال بالبلوتوث يحتاج إلى إذن الموقع الضبابي، يرجى السماح للتطبيق باستخدام إذن الموقع</string>
+    <string name="title_dashboard">الإعدادات</string>
+    <string name="title_home">التحكم</string>
+</resources>

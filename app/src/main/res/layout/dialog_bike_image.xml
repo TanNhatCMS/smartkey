@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_margin="20dp">
+    <LinearLayout
+        android:orientation="vertical"
+        android:background="@drawable/bg_dialog_card"
+        android:padding="22dp"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+        <TextView
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:textColor="@color/settings_title"
+            android:id="@id/tip_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/setting_bike_title" />
+        <LinearLayout
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:background="@drawable/bg_dialog_input"
+            android:id="@+id/row_bike_default"
+            android:padding="10dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp">
+            <ImageView
+                android:layout_width="64dp"
+                android:layout_height="48dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/iv_car1" />
+            <TextView
+                android:textSize="15sp"
+                android:textColor="@color/settings_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginLeft="14dp"
+                android:text="@string/bike_opt_default" />
+            <ImageView
+                android:id="@+id/check_bike_default"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:src="@drawable/ic_bike_check"
+                android:tint="@color/settings_accent"
+                android:visibility="gone" />
+        </LinearLayout>
+        <LinearLayout
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:background="@drawable/bg_dialog_input"
+            android:id="@+id/row_bike_wave"
+            android:padding="10dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp">
+            <ImageView
+                android:layout_width="64dp"
+                android:layout_height="48dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/iv_car_wave" />
+            <TextView
+                android:textSize="15sp"
+                android:textColor="@color/settings_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginLeft="14dp"
+                android:text="@string/bike_opt_wave" />
+            <ImageView
+                android:id="@+id/check_bike_wave"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:src="@drawable/ic_bike_check"
+                android:tint="@color/settings_accent"
+                android:visibility="gone" />
+        </LinearLayout>
+        <LinearLayout
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:background="@drawable/bg_dialog_input"
+            android:id="@+id/row_bike_gallery"
+            android:padding="10dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp">
+            <ImageView
+                android:layout_width="64dp"
+                android:layout_height="48dp"
+                android:scaleType="fitCenter"
+                android:padding="12dp"
+                android:src="@drawable/ic_set_image"
+                android:tint="@color/settings_accent" />
+            <TextView
+                android:textSize="15sp"
+                android:textColor="@color/settings_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginLeft="14dp"
+                android:text="@string/bike_opt_gallery" />
+            <ImageView
+                android:id="@+id/check_bike_gallery"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:src="@drawable/ic_bike_check"
+                android:tint="@color/settings_accent"
+                android:visibility="gone" />
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp">
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@id/button_cancel"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:textColor="@color/settings_title"
+                android:background="@drawable/bg_dialog_btn_cancel"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_weight="1"
+                android:layout_marginRight="8dp"
+                android:text="@string/button_cancle" />
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/button_ok"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:textColor="@color/btn_text_on_accent"
+                android:background="@drawable/bg_dialog_btn_confirm"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_weight="1"
+                android:layout_marginLeft="8dp"
+                android:text="@string/button_confirm" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- White motorbike silhouette for the status-bar small icon
+         (Android renders small icons as alpha-only silhouettes). -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M19.44,9.03L15.41,5H11c-1.1,0 -2,0.9 -2,2v3.5H4.5c-0.83,0 -1.5,0.67 -1.5,1.5s0.67,1.5 1.5,1.5H9c0.83,0 1.5,-0.67 1.5,-1.5V9h3.41l3.07,3.07c0.38,0.38 0.89,0.59 1.42,0.59l1.09,-0.01c0.48,-0.01 0.87,-0.4 0.87,-0.88V10.44c0,-0.51 -0.2,-1 -0.57,-1.36zM6,13.5c-1.93,0 -3.5,1.57 -3.5,3.5s1.57,3.5 3.5,3.5 3.5,-1.57 3.5,-3.5S7.93,13.5 6,13.5zM18,13.5c-1.93,0 -3.5,1.57 -3.5,3.5s1.57,3.5 3.5,3.5 3.5,-1.57 3.5,-3.5 -1.57,-3.5 -3.5,-3.5z"/>
+</vector>
