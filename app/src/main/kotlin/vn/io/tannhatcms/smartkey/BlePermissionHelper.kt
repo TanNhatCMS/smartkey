@@ -77,6 +77,20 @@ class BlePermissionHelper {
         return mContext.packageManager.hasSystemFeature("android.hardware.bluetooth_le")
     }
 
+    /**
+     * Gate for starting a BLE scan: on Android 12+ only Bluetooth must be on and
+     * BLUETOOTH_SCAN granted (neverForLocation makes location unnecessary);
+     * older releases also need GPS enabled and the location permission.
+     */
+    fun checkNOpenScan(): Boolean {
+        val bluetoothOk = checkNOpenBl()
+        return if (Build.VERSION.SDK_INT >= 31) {
+            bluetoothOk
+        } else {
+            bluetoothOk && checkNOpenGps()
+        }
+    }
+
     val isEnableBluetooth: Boolean
         get() {
             if (!isSupportBLE()) {
@@ -99,6 +113,26 @@ class BlePermissionHelper {
                         ContextCompat.checkSelfPermission(mContext, "android.permission.BLUETOOTH_SCAN") == 0
             }
             return true
+        }
+
+    /**
+     * Permission needed to start a BLE scan. Android 12+ with
+     * `neverForLocation` declared only needs BLUETOOTH_SCAN; older releases
+     * still need location.
+     */
+    val isScanPermission: Boolean
+        get() = if (Build.VERSION.SDK_INT >= 31) {
+            ContextCompat.checkSelfPermission(mContext, "android.permission.BLUETOOTH_SCAN") == 0
+        } else {
+            isLocationPermission
+        }
+
+    /** Permission needed to connect/bond a device (BLUETOOTH_CONNECT on Android 12+). */
+    val isConnectPermission: Boolean
+        get() = if (Build.VERSION.SDK_INT >= 31) {
+            ContextCompat.checkSelfPermission(mContext, "android.permission.BLUETOOTH_CONNECT") == 0
+        } else {
+            true
         }
 
     fun showSetPermissionDialogIfDeny(requestCode: Int) {

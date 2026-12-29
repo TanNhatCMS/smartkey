@@ -127,6 +127,9 @@ class DashboardFragment : Fragment() {
         root.findViewById<View>(R.id.row_blelog).setOnClickListener {
             startActivity(Intent(context, vn.io.tannhatcms.smartkey.ui.debug.BleLogActivity::class.java))
         }
+        root.findViewById<View>(R.id.row_applog).setOnClickListener {
+            startActivity(Intent(context, vn.io.tannhatcms.smartkey.ui.debug.AppLogActivity::class.java))
+        }
         auto_box = root.findViewById(R.id.checkbox_auto) as CompoundButton
         shake_box = root.findViewById(R.id.checkbox_shake) as CompoundButton
         tv_version = root.findViewById(R.id.tv_version) as TextView

@@ -155,4 +155,10 @@
     <string name="theme_dark">Tối</string>
     <string name="theme_light">Sáng</string>
     <string name="theme_system">Theo hệ thống</string>
+    <string name="settings_row_applog">Nhật ký ứng dụng</string>
+    <string name="settings_row_applog2">Ghi lại sự kiện, lỗi và crash của ứng dụng</string>
+    <string name="applog_title">Nhật ký ứng dụng</string>
+    <string name="applog_empty">Chưa có dữ liệu — sự kiện và lỗi của ứng dụng sẽ hiện ở đây.</string>
+    <string name="applog_clear">Xóa</string>
+    <string name="applog_share">Chia sẻ</string>
 </resources>

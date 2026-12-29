@@ -15,7 +15,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.navigation.Navigation
 import androidx.navigation.ui.AppBarConfiguration
 import androidx.navigation.ui.NavigationUI
-import com.bigkoo.alertview.AlertView
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import vn.io.tannhatcms.smartkey.R
 import vn.io.tannhatcms.smartkey.databinding.ActivityMainBinding
 import vn.io.tannhatcms.smartkey.ble.MessageEvent
@@ -28,7 +28,7 @@ import org.greenrobot.eventbus.EventBus
 import org.greenrobot.eventbus.Subscribe
 import org.greenrobot.eventbus.ThreadMode
 
-class MainActivity : AppCompatActivity(), com.bigkoo.alertview.OnItemClickListener {
+class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var blePermissionHelper: BlePermissionHelper
@@ -88,37 +88,15 @@ class MainActivity : AppCompatActivity(), com.bigkoo.alertview.OnItemClickListen
         if (AndPermission.hasPermissions(this, Permission.ACCESS_FINE_LOCATION)) {
             Log.e("权限", "同意定位")
         } else {
-            AlertView(
-                resources.getString(R.string.tip_loc_1),
-                resources.getString(R.string.tip_loc_2),
-                null,
-                arrayOf(resources.getString(R.string.button_confirm)),
-                null,
-                this,
-                AlertView.Style.Alert,
-                this
-            ).show()
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.tip_loc_1)
+                .setMessage(R.string.tip_loc_2)
+                .setPositiveButton(R.string.button_confirm) { _, _ -> requestPermission() }
+                .show()
         }
-        if (!MyApplication.getInstance().bluetoothClient!!.isBluetoothOpened) {
-            AlertView(
-                resources.getString(R.string.tip_bt_1),
-                resources.getString(R.string.tip_bt_2),
-                null,
-                arrayOf(resources.getString(R.string.button_confirm)),
-                null,
-                this,
-                AlertView.Style.Alert,
-                null
-            ).show()
-            MyApplication.getInstance().bluetoothClient!!.openBluetooth()
-        }
+        promptBluetoothIfOff()
         requestPermission()
         MyApplication.getInstance().checkBluetooth()
-    }
-
-    override fun onItemClick(o: Any?, position: Int) {
-        Log.e("dianji", "" + o?.javaClass)
-        requestPermission()
     }
 
     override fun onResume() {
@@ -128,29 +106,36 @@ class MainActivity : AppCompatActivity(), com.bigkoo.alertview.OnItemClickListen
         if (AndPermission.hasPermissions(this, Permission.ACCESS_FINE_LOCATION)) {
             Log.e("权限", "同意定位")
         } else {
-            AlertView(
-                resources.getString(R.string.tip_loc_1),
-                resources.getString(R.string.tip_loc_2),
-                null,
-                arrayOf(resources.getString(R.string.button_confirm)),
-                null,
-                this,
-                AlertView.Style.Alert,
-                this
-            ).show()
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.tip_loc_1)
+                .setMessage(R.string.tip_loc_2)
+                .setPositiveButton(R.string.button_confirm) { _, _ -> requestPermission() }
+                .show()
         }
-        if (!MyApplication.getInstance().bluetoothClient!!.isBluetoothOpened) {
-            AlertView(
-                resources.getString(R.string.tip_bt_1),
-                resources.getString(R.string.tip_bt_2),
-                null,
-                arrayOf(resources.getString(R.string.button_confirm)),
-                null,
-                this,
-                AlertView.Style.Alert,
-                null
-            ).show()
+        promptBluetoothIfOff()
+    }
+
+    /**
+     * BluetoothAdapter.getState()/enable() need BLUETOOTH_CONNECT on Android
+     * 12+, so skip until that runtime permission is granted instead of letting
+     * the library throw SecurityException on a fresh install.
+     */
+    private fun promptBluetoothIfOff() {
+        if (!BlePermissionHelper(this).isBlPermission) {
+            return
+        }
+        if (MyApplication.getInstance().bluetoothClient!!.isBluetoothOpened) {
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.tip_bt_1)
+            .setMessage(R.string.tip_bt_2)
+            .setPositiveButton(R.string.button_confirm, null)
+            .show()
+        try {
             MyApplication.getInstance().bluetoothClient!!.openBluetooth()
+        } catch (e: Exception) {
+            Log.e("MainActivity", "openBluetooth failed", e)
         }
     }
 

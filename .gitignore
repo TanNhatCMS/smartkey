@@ -12,3 +12,7 @@ captures/
 .cxx/
 *.keystore
 *.jks
+
+# Signed release config (lấy từ repo android-keystores, không commit)
+keystore.properties
+keystore/

@@ -1,0 +1,91 @@
+name: APK build
+
+# Build APK Android — release ký bằng keystore lấy từ repo private TanNhatCMS/android-keystores
+# (cần secret KEYSTORE_REPO_TOKEN, PAT quyền Contents:Read trên repo đó).
+# Chạy tay (Run workflow) hoặc AI gọi `gh workflow run apk.yml` — không tự chạy theo push.
+# Mỗi lần chạy: build APK → bump version trong version.properties → commit, tag, GitHub Release.
+# Lưu ý: bump chạy sau build nên APK đính kèm mang version CŨ, tag/release là version MỚI.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'versionName phát hành — bỏ trống để tự tăng patch (vd 3.1.0 → 3.1.1)'
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Lấy keystore
+        uses: actions/checkout@v7
+        with:
+          repository: TanNhatCMS/android-keystores
+          token: ${{ secrets.KEYSTORE_REPO_TOKEN }}
+          path: .keystores
+
+      - name: Đặt keystore.properties + jks
+        run: |
+          mkdir -p keystore
+          cp .keystores/smartkey-android/smartkey-release.jks keystore/
+          cp .keystores/smartkey-android/keystore.properties .
+          rm -rf .keystores
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v4
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug assembleRelease --no-daemon
+
+      - name: Bump version (sau khi build xong)
+        env:
+          NEW_VERSION: ${{ inputs.version }}
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, re
+          p = pathlib.Path('version.properties')
+          s = p.read_text(encoding='utf-8')
+          old = re.search(r'versionName=(.+)', s).group(1).strip()
+          new = os.environ['NEW_VERSION'].strip() or re.sub(r'\d+$', lambda m: str(int(m.group()) + 1), old)
+          code = int(re.search(r'versionCode=(\d+)', s).group(1)) + 1
+          s = re.sub(r'versionCode=\d+', f'versionCode={code}', s)
+          s = re.sub(r'versionName=.+', f'versionName={new}', s)
+          p.write_text(s, encoding='utf-8')
+          PY
+
+      - name: Tải artifact APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: apk
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
+
+      - name: Commit version + tag + GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(grep -oP 'versionName=\K.+' version.properties)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add version.properties
+          git commit -m "Phát hành $VERSION: bump version [skip ci]"
+          git push origin HEAD:main
+          gh release create "$VERSION" app/build/outputs/apk/release/*.apk \
+            --target "$GITHUB_SHA" \
+            --title "Smart Key $VERSION" \
+            --notes "APK release Smart Key $VERSION (đã ký, build từ version trước khi bump)."

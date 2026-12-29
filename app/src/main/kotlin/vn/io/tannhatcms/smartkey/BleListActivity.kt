@@ -193,7 +193,7 @@ class BleListActivity : AppCompatActivity(), View.OnClickListener {
         when (v.id) {
             R.id.button_back -> finish()
             R.id.fresh -> {
-                if (blePermissionHelper.checkNOpenBl() && blePermissionHelper.checkNOpenGps()) {
+                if (blePermissionHelper.checkNOpenScan()) {
                     MyApplication.getInstance().startScan(this)
                 }
                 if (AppSetting.getInstance().bindMac == "") {

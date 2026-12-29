@@ -16,6 +16,8 @@ import com.inuker.bluetooth.library.connect.response.BleNotifyResponse
 import com.inuker.bluetooth.library.connect.response.BleWriteResponse
 import com.inuker.bluetooth.library.receiver.listener.BluetoothBondListener
 import com.inuker.bluetooth.library.search.SearchRequest
+import vn.io.tannhatcms.smartkey.BuildConfig
+import vn.io.tannhatcms.smartkey.log.AppLog
 import com.inuker.bluetooth.library.search.SearchResult
 import com.inuker.bluetooth.library.search.response.SearchResponse
 import vn.io.tannhatcms.smartkey.AppSetting
@@ -49,6 +51,18 @@ class MyApplication : Application() {
     private val handler = Handler()
     private val handlerTimer = Handler()
 
+    // RX path health: BLE is only "connected" for our purposes once the
+    // FFE1 notification subscription actually succeeded. Without it the GATT
+    // stays up and TX works, but every reply from the lock is dropped by the
+    // library (it only stores notify listeners on onResponse(0)).
+    @Volatile
+    var notifyReady = false
+    private var notifyRetryCount = 0
+    @Volatile
+    private var connectPermWarned = false
+    private val notifyRetryHandler = Handler()
+    private val notifyRetryRunnable = Runnable { requestNotify(AppSetting.getInstance().bindMac) }
+
     val options = BleConnectOptions.Builder()
         .setConnectTimeout(30000)
         .setServiceDiscoverRetry(3)
@@ -66,26 +80,38 @@ class MyApplication : Application() {
     private val mBluetoothStateListener = object : BluetoothStateListener() {
         override fun onBluetoothStateChanged(openOrClosed: Boolean) {
             if (!openOrClosed) {
+                notifyReady = false
                 lenzeSwitch.bleConnected = false
                 EventBus.getDefault().post(MessageEvent(EventType.BT_UI_CHANGED, null))
             }
         }
     }
 
+    /** Subscribe FFE1 notifications; result is handled by bleNotifyResponse.onResponse. */
+    private fun requestNotify(mac: String) {
+        if (mac == "") return
+        bluetoothClient!!.notify(
+            mac,
+            UUID.fromString("0000ffe0-0000-1000-8000-00805f9b34fb"),
+            UUID.fromString("0000ffe1-0000-1000-8000-00805f9b34fb"),
+            bleNotifyResponse
+        )
+    }
+
     private val mBleConnectStatusListener = object : BleConnectStatusListener() {
         override fun onConnectStatusChanged(mac: String, status: Int) {
             Log.e("connect status", "device $mac status $status")
+            AppLog.i("BLE", "connect status=$status mac=$mac")
             if (status == 16) {
-                lenzeSwitch.bleConnected = true
                 lenzeSwitch.deviceMac = mac
+                notifyRetryCount = 0
                 bluetoothClient!!.clearRequest(AppSetting.getInstance().bindMac, 6)
-                bluetoothClient!!.refreshCache(AppSetting.getInstance().bindMac)
-                bluetoothClient!!.notify(
-                    mac,
-                    UUID.fromString("0000ffe0-0000-1000-8000-00805f9b34fb"),
-                    UUID.fromString("0000ffe1-0000-1000-8000-00805f9b34fb"),
-                    bleNotifyResponse
-                )
+                // No refreshCache() here: BluetoothGatt.refresh() wipes the
+                // cached services while BleConnectWorker keeps stale
+                // characteristic objects, so the notify request below fails
+                // and RX is lost until the app is restarted.
+                AppLog.i("BLE", "subscribing FFE1 notify for $mac")
+                requestNotify(mac)
                 bluetoothClient!!.read(
                     mac,
                     UUID.fromString("0000180F-0000-1000-8000-00805f9b34fb"),
@@ -105,6 +131,8 @@ class MyApplication : Application() {
             } else if (status == 32) {
                 Log.e("connect status", "device $mac disconnected")
                 pwdDefaultWarned = false
+                notifyReady = false
+                notifyRetryHandler.removeCallbacks(notifyRetryRunnable)
                 lenzeSwitch.bleConnected = false
                 lenzeSwitch.deviceMac = mac
                 EventBus.getDefault().post(MessageEvent(EventType.BT_DISCONNECTED, null))
@@ -186,6 +214,37 @@ class MyApplication : Application() {
 
         override fun onResponse(code: Int) {
             Log.e("设备通知消息-2", "$code-")
+            if (code == 0) {
+                // Library stored our listener: replies will now reach onNotify.
+                notifyRetryCount = 0
+                notifyReady = true
+                lenzeSwitch.bleConnected = true
+                AppLog.i("BLE", "notify subscribed OK — RX path live")
+                EventBus.getDefault().post(MessageEvent(EventType.BT_CONNECTED, null))
+                EventBus.getDefault().post(MessageEvent(EventType.BT_UI_CHANGED, null))
+                return
+            }
+            // Subscribe failed: TX may still work but RX is deaf, so do not
+            // pretend to be connected. Retry, then force a fresh connection.
+            notifyReady = false
+            lenzeSwitch.bleConnected = false
+            EventBus.getDefault().post(MessageEvent(EventType.BT_UI_CHANGED, null))
+            if (notifyRetryCount < NOTIFY_MAX_RETRY) {
+                notifyRetryCount++
+                val delay = NOTIFY_RETRY_DELAY_MS * notifyRetryCount
+                Log.e("notify", "subscribe failed code=$code, retry #$notifyRetryCount in ${delay}ms")
+                AppLog.w("BLE", "notify failed code=$code, retry #$notifyRetryCount in ${delay}ms")
+                notifyRetryHandler.removeCallbacks(notifyRetryRunnable)
+                notifyRetryHandler.postDelayed(notifyRetryRunnable, delay)
+            } else {
+                Log.e("notify", "subscribe failed code=$code after $NOTIFY_MAX_RETRY retries, reconnecting")
+                AppLog.e("BLE", "notify failed code=$code after $NOTIFY_MAX_RETRY retries, forcing reconnect")
+                notifyRetryCount = 0
+                val mac = AppSetting.getInstance().bindMac
+                if (mac != "") {
+                    bluetoothClient!!.disconnect(mac)
+                }
+            }
         }
     }
 
@@ -208,7 +267,11 @@ class MyApplication : Application() {
                     enList.first,
                     object : BleWriteResponse {
                         override fun onResponse(code: Int) {
-                            if (code == 0) Log.e("写成功4", "XIE1 ")
+                            if (code == 0) {
+                                Log.e("写成功4", "XIE1 ")
+                            } else {
+                                AppLog.w("BLE", "writeNoRsp failed code=$code")
+                            }
                         }
                     }
                 )
@@ -227,6 +290,11 @@ class MyApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         appInstance = this
+        AppLog.init(this)
+        AppLog.i(
+            "App",
+            "onCreate version=${BuildConfig.APP_VERSION_SHOW} sdk=${android.os.Build.VERSION.SDK_INT}"
+        )
         val savedMode = getSharedPreferences("save", 0)
             .getInt("themeMode", AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
         AppCompatDelegate.setDefaultNightMode(savedMode)
@@ -248,13 +316,11 @@ class MyApplication : Application() {
         if (AppSetting.getInstance().bindMac != "") {
             val client = bluetoothClient!!
             if (client.getBondState(AppSetting.getInstance().bindMac) == 12) {
-                val st = client.getConnectStatus(AppSetting.getInstance().bindMac)
-                if (st == 16 || st == 2) {
-                    lenzeSwitch.bleConnected = true
-                    connectDevice(AppSetting.getInstance().bindMac)
-                } else {
-                    connectDevice(AppSetting.getInstance().bindMac)
-                }
+                // bleConnected is driven by the notify subscription result
+                // (bleNotifyResponse.onResponse), not by the raw link state:
+                // a live GATT without the FFE1 subscription can send but is
+                // deaf to every reply.
+                connectDevice(AppSetting.getInstance().bindMac)
             }
             EventBus.getDefault().post(MessageEvent(EventType.BT_UI_CHANGED, null))
         }
@@ -289,7 +355,10 @@ class MyApplication : Application() {
 
     fun startScan(activity: android.app.Activity) {
         val blePermissionHelper = vn.io.tannhatcms.smartkey.BlePermissionHelper(activity)
-        if (!blePermissionHelper.isBlPermission || !blePermissionHelper.isLocationPermission) {
+        // API 31+ + neverForLocation: BLUETOOTH_SCAN is enough, location is not
+        // required for BLE scan. Pre-31 still needs location.
+        if (!blePermissionHelper.isBlPermission || !blePermissionHelper.isScanPermission) {
+            AppLog.w("BLE", "startScan skipped: scan permission not granted")
             return
         }
         bleDeviceHashMap.clear()
@@ -316,6 +385,16 @@ class MyApplication : Application() {
     }
 
     fun connectDevice(deviceMac: String) {
+        // Android 12+: connectGatt() throws SecurityException without
+        // BLUETOOTH_CONNECT, and the library does not catch it.
+        if (!vn.io.tannhatcms.smartkey.BlePermissionHelper(this).isConnectPermission) {
+            if (!connectPermWarned) {
+                connectPermWarned = true
+                AppLog.w("BLE", "connect skipped for $deviceMac: BLUETOOTH_CONNECT not granted")
+            }
+            return
+        }
+        connectPermWarned = false
         bluetoothClient!!.stopSearch()
         bluetoothClient!!.registerConnectStatusListener(deviceMac, mBleConnectStatusListener)
         Log.e("蓝牙", "开始连接到设备$deviceMac")
@@ -410,7 +489,16 @@ class MyApplication : Application() {
     }
 
     fun sendDataToBle(values: ByteArray) {
-        if (bluetoothClient!!.getConnectStatus(AppSetting.getInstance().bindMac) == 32) {
+        // getConnectStatus() returns the BluetoothProfile state (2 == connected),
+        // never the library's 32/16 codes, and a GATT whose FFE1 subscription
+        // failed is deaf — require notifyReady as well.
+        if (!notifyReady || bluetoothClient!!.getConnectStatus(AppSetting.getInstance().bindMac) != 2) {
+            Log.e("发送数据", "not connected or notify not ready, drop command")
+            AppLog.w(
+                "BLE",
+                "TX dropped cmd=${values.getOrNull(2) ?: 0} (notifyReady=$notifyReady " +
+                    "state=${bluetoothClient!!.getConnectStatus(AppSetting.getInstance().bindMac)})"
+            )
             return
         }
         val ctrData = ByteArray(16)
@@ -543,6 +631,8 @@ class MyApplication : Application() {
     }
 
     companion object {
+        private const val NOTIFY_MAX_RETRY = 3
+        private const val NOTIFY_RETRY_DELAY_MS = 400L
         const val CMD_UNLOCK = 1
         const val CMD_LOCK = 2
         const val CMD_MUTE = 3
@@ -570,8 +660,8 @@ class MyApplication : Application() {
 
         @JvmStatic
         fun isConnected(): Boolean {
-            val state = getConnectState()
-            return state != 0 && state != 32
+            val app = appInstance ?: return false
+            return getConnectState() == 2 && app.notifyReady
         }
 
         @JvmStatic

@@ -1,0 +1,61 @@
+# AGENTS.md — Smart Key (Android)
+
+Hướng dẫn cho AI agent làm việc trong repo này. Đọc trước khi sửa code.
+
+## Tổng quan
+
+- Ứng dụng Android điều khiển khóa xe qua BLE — package `vn.io.tannhatcms.smartkey`.
+- Ngôn ngữ: Kotlin (code chính trong `app/src/main/kotlin/vn/io/tannhatcms/smartkey/`), Java (thư viện vendored `app/src/main/java/com/...`).
+- Module: `:app` (app chính) và `:bluetooth-library` (BLE client/serial, AIDL trong `bluetooth-library/src/main/aidl`).
+- Build: Gradle wrapper 8.0, AGP 8.1.4, Kotlin 1.9.24, `compileSdk 34`, `minSdk 21`, `targetSdk 35`.
+- Java toolchain: JDK 17.
+
+## Lệnh thường dùng
+
+```bash
+./gradlew assembleDebug                # build APK debug
+./gradlew assembleRelease              # build APK release (cần keystore.properties để ký release)
+./gradlew connectedDebugAndroidTest    # instrumented tests (cần emulator/device)
+```
+
+Trên Windows (Git Bash) dùng `./gradlew`; PowerShell/cmd dùng `gradlew.bat`.
+
+## Version
+
+- Nguồn duy nhất: `version.properties` ở gốc repo (`versionCode`, `versionName`).
+- `app/build.gradle` đọc file này cho `versionCode`, `versionName`, `APP_VERSION_SHOW`.
+- Không hardcode version trong code/XML; muốn đổi version thì sửa `version.properties`.
+- `versionName` theo semver (`3.1.0`); `versionCode` là số nguyên tăng đơn điệu.
+- `APP_VERSION_SHOW` là `BuildConfig` field hiển thị trong app (`AppVerTextView`, log `MyApplication`).
+
+## Keystore & ký release
+
+- Keystore lưu ở repo private `TanNhatCMS/android-keystores`, thư mục `smartkey-android/` (`smartkey-release.jks` + `keystore.properties`).
+- Local: copy 2 file vào gốc project (`keystore.properties` + `keystore/smartkey-release.jks`). Thiếu thì release fallback debug signing.
+- CI lấy keystore bằng `actions/checkout` repo private, cần secret `KEYSTORE_REPO_TOKEN` (PAT quyền đọc repo keystore).
+- `keystore.properties`, `keystore/`, `*.jks`, `*.keystore` đều gitignored — không commit.
+
+## CI / Phát hành
+
+- `.github/workflows/apk.yml` — **chỉ chạy thủ công** (`workflow_dispatch` hoặc AI: `gh workflow run apk.yml`). Quy trình: checkout + lấy keystore → build debug + release → bump version trong `version.properties` → commit `[skip ci]` + push main → tạo GitHub Release.
+- Lưu ý: bump chạy sau build nên APK mang version cũ, tag/release mang version mới.
+- `.github/workflows/test.yml` — chạy `connectedDebugAndroidTest` trên emulator API 34, auto theo push/PR lên `main`.
+
+## Quy tắc đặt tên APK
+
+- Định dạng: `smartkey-<versionName>-<buildType>.apk` (vd `smartkey-3.1.0-release.apk`, `smartkey-3.1.0-debug.apk`).
+- Chữ thường toàn bộ, không thêm `v`, không ngày giờ, không versionCode.
+- Tag/release = `versionName` (vd `3.1.1`, không prefix `v`).
+
+## Quy tắc code
+
+- Code app mới đặt trong `app/src/main/kotlin/vn/io/tannhatcms/smartkey/<feature>/` (`ble`, `log`, `ui/<màn hình>`, `widget`). Không thêm file Java mới vào `app/src/main/java/com/...`.
+- Tên file Kotlin/Java `UpperCamelCase` = tên class; hậu tố vai trò (`Activity`, `Fragment`, `Dialog`, `Service`, `Receiver`, `Adapter`, `Util`, `Store`); prefix domain khi có ≥2 file (`Ble*`, `Pwd*`).
+- Layout đặt theo class dùng nó (`pwd_dialog.xml` ↔ `PwdDialog.kt`, `fragment_home.xml` ↔ `HomeFragment.kt`); id view `snake_case` có prefix loại (`tv_`, `btn_`, `iv_`, `rv_`, `et_`); resource file `snake_case` lowercase.
+- Không rename file legacy khi đang sửa tính năng khác (giữ diff gọn).
+- Line ending: LF toàn repo (`.gitattributes`); `gradlew.bat` CRLF.
+
+## Quy ước khác
+
+- Không sửa `keystore.properties`, không in/commit mật khẩu keystore.
+- Trả lời user bằng tiếng Việt; giữ nguyên tên symbol/file/lệnh.

@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:background="@drawable/bg_screen_theme"
+    android:fitsSystemWindows="true"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <RelativeLayout
+        android:paddingLeft="16dp"
+        android:paddingRight="16dp"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_marginTop="10dp">
+        <ImageView
+            android:id="@id/button_back"
+            android:padding="6dp"
+            android:src="@drawable/ic_set_back"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_centerVertical="true" />
+        <TextView
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:textColor="@color/settings_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/applog_title"
+            android:layout_centerVertical="true"
+            android:layout_toRightOf="@id/button_back"
+            android:layout_marginLeft="16dp" />
+        <TextView
+            android:id="@+id/btn_clear"
+            android:textSize="14sp"
+            android:textColor="@color/settings_accent"
+            android:padding="8dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/applog_clear"
+            android:layout_centerVertical="true"
+            android:layout_toLeftOf="@id/btn_share" />
+        <TextView
+            android:id="@+id/btn_share"
+            android:textSize="14sp"
+            android:textColor="@color/settings_accent"
+            android:padding="8dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/applog_share"
+            android:layout_centerVertical="true"
+            android:layout_alignParentEnd="true" />
+    </RelativeLayout>
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/log_list"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="8dp" />
+    <TextView
+        android:textSize="14sp"
+        android:textColor="@color/settings_subtitle"
+        android:gravity="center"
+        android:id="@+id/log_empty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_margin="24dp"
+        android:text="@string/applog_empty"
+        android:visibility="gone" />
+</LinearLayout>

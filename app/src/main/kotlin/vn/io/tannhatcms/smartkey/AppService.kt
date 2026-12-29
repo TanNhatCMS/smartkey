@@ -28,6 +28,7 @@ import com.inuker.bluetooth.library.connect.response.BleReadRssiResponse
 import vn.io.tannhatcms.smartkey.ble.EventType
 import vn.io.tannhatcms.smartkey.ble.MessageEvent
 import vn.io.tannhatcms.smartkey.ble.MyApplication
+import vn.io.tannhatcms.smartkey.log.AppLog
 import org.greenrobot.eventbus.EventBus
 import org.greenrobot.eventbus.Subscribe
 import org.greenrobot.eventbus.ThreadMode
@@ -109,6 +110,7 @@ class AppService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        AppLog.i("Service", "AppService onCreate (walkAway=${AppSetting.getInstance().isWalkAwayLockOn})")
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
         registSensorIfNeed()
         startForegroundWithNotification()
@@ -120,13 +122,17 @@ class AppService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // START_STICKY: system restarts the service after it is killed;
-        // intent is null on such restarts. Re-arm the watchdog each time.
+        // START_STICKY: system restarts service after it killed;
+        // intent is null on restarts. Re-arm watchdog each time.
+        if (intent == null) {
+            AppLog.w("Service", "onStartCommand with null intent (system restarted service)")
+        }
         scheduleWatchdog()
         return START_STICKY
     }
 
     override fun onDestroy() {
+        AppLog.i("Service", "AppService onDestroy")
         EventBus.getDefault().unregister(this)
         stopWalkAwayPoll()
         super.onDestroy()
@@ -164,11 +170,20 @@ class AppService : Service() {
         } catch (e: SecurityException) {
             // runtime BLUETOOTH_CONNECT not granted yet (fresh install):
             // fall back to dataSync type which has no runtime requirement
-            if (Build.VERSION.SDK_INT >= 29) {
-                startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-            } else {
-                startForeground(NOTIF_ID, notif)
+            AppLog.w("Service", "FGS connectedDevice denied: ${e.message}, falling back to dataSync")
+            try {
+                if (Build.VERSION.SDK_INT >= 29) {
+                    startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+                } else {
+                    startForeground(NOTIF_ID, notif)
+                }
+            } catch (t: Exception) {
+                AppLog.e("Service", "startForeground fallback failed", t)
             }
+        } catch (t: Exception) {
+            // ForegroundServiceStartNotAllowedException (background start
+            // blocked on Android 12+) — sticky restart still applies.
+            AppLog.e("Service", "startForeground failed", t)
         }
     }
 

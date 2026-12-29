@@ -261,4 +261,10 @@
     <string name="theme_dark">Dark</string>
     <string name="theme_light">Light</string>
     <string name="theme_system">Follow system</string>
+    <string name="settings_row_applog">App log</string>
+    <string name="settings_row_applog2">Records app events, errors and crashes</string>
+    <string name="applog_title">App Log</string>
+    <string name="applog_empty">No entries yet — app events and errors will appear here.</string>
+    <string name="applog_clear">Clear</string>
+    <string name="applog_share">Share</string>
 </resources>

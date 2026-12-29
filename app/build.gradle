@@ -3,6 +3,17 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
+// Version: đọc từ version.properties ở gốc project (nguồn duy nhất).
+def versionProps = new Properties()
+rootProject.file('version.properties').withInputStream { versionProps.load(it) }
+
+// Ký release: đọc keystore.properties ở gốc project (gitignored). Thiếu thì fallback debug signing.
+def keystorePropsFile = rootProject.file('keystore.properties')
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+
 android {
     namespace 'vn.io.tannhatcms.smartkey'
     compileSdk 34
@@ -11,16 +22,34 @@ android {
         applicationId 'vn.io.tannhatcms.smartkey'
         minSdk 21
         targetSdk 35
-        versionCode 125
-        versionName 'V3-T1-00-Build824-23'
+        versionCode versionProps['versionCode'].toInteger()
+        versionName versionProps['versionName']
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
 
-        buildConfigField 'String', 'APP_VERSION_SHOW', '"V3-T1-00-Build824-23"'
+        buildConfigField 'String', 'APP_VERSION_SHOW', "\"${versionProps['versionName']}\""
+    }
+
+    signingConfigs {
+        if (keystorePropsFile.exists()) {
+            release {
+                storeFile rootProject.file(keystoreProps.getProperty('storeFile'))
+                storePassword keystoreProps.getProperty('storePassword')
+                keyAlias keystoreProps.getProperty('keyAlias')
+                keyPassword keystoreProps.getProperty('keyPassword')
+            }
+        }
     }
 
     buildTypes {
         release {
             minifyEnabled false
+            if (keystorePropsFile.exists()) signingConfig signingConfigs.release
+        }
+    }
+
+    applicationVariants.all { variant ->
+        variant.outputs.all {
+            outputFileName = "smartkey-${versionProps['versionName']}-${variant.buildType.name}.apk"
         }
     }
 
@@ -51,14 +80,12 @@ dependencies {
     implementation 'org.greenrobot:eventbus:3.3.1'
     implementation 'org.jetbrains:annotations:24.1.0'
     implementation 'com.yanzhenjie:permission:2.0.3'
+    // BluetoothKit (inuker) vendored from GitHub tag 1.4.2 as a local module so
+    // BroadcastReceiver registration can carry RECEIVER_EXPORTED on Android 14+.
+    implementation project(':bluetooth-library')
     androidTestImplementation 'androidx.test.ext:junit:1.1.5'
     androidTestImplementation 'androidx.test.espresso:espresso-core:3.5.1'
     androidTestImplementation 'androidx.test:runner:1.5.2'
     androidTestImplementation 'androidx.test:rules:1.5.0'
-    // com.bigkoo AlertView: kept embedded — the app ships a rewritten
-    // view-based fork (upstream 1.0.3 is a support-lib DialogFragment).
-    // com.inuker BluetoothKit: kept embedded — the app ships a PATCHED fork
-    // (registerReceiver + RECEIVER_EXPORTED flag for SDK>=33); upstream jitpack
-    // master crashes on targetSdk 35. com.gyf immersionbar: embedded — androidx
-    // variant never published to any repo.
+    // com.bigkoo AlertView removed — dialogs use MaterialAlertDialogBuilder.
 }

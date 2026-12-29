@@ -1,0 +1,32 @@
+plugins {
+    id 'com.android.library'
+}
+
+// Vendored from https://github.com/yutils/Android-BluetoothKit (tag 1.4.2,
+// Apache-2.0). Kept as a local module instead of the Maven artifact
+// com.kotlinx:Android-BluetoothKit:1.4.2 because that build registers its
+// BroadcastReceiver without RECEIVER_EXPORTED/NOT_EXPORTED, which throws
+// SecurityException on Android 14+ at targetSdk 34+. The patch lives in
+// BluetoothUtils#registerGlobalReceiver.
+android {
+    namespace 'com.inuker.bluetooth.library'
+    compileSdk 34
+
+    defaultConfig {
+        minSdk 21
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    buildFeatures {
+        aidl = true
+    }
+}
+
+dependencies {
+    // ContextCompat.registerReceiver back-port of the RECEIVER_EXPORTED flag.
+    implementation 'androidx.core:core:1.13.1'
+}

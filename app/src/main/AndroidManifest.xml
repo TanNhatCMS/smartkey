@@ -12,7 +12,9 @@
     <uses-feature
         android:name="android.hardware.camera"
         android:required="false"/>
-    <uses-permission android:name="android.permission.BLUETOOTH_SCAN"/>
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation"/>
     <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE"/>
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
@@ -131,6 +133,7 @@
                 android:resource="@xml/shortcuts"/>
         </activity-alias>
         <activity android:name="vn.io.tannhatcms.smartkey.ui.debug.BleLogActivity"/>
+        <activity android:name="vn.io.tannhatcms.smartkey.ui.debug.AppLogActivity"/>
 
         <service
             android:name="com.yanzhenjie.permission.bridge.BridgeService"
@@ -157,6 +160,5 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/permission_file_paths"/>
         </provider>
-        <service android:name="com.inuker.bluetooth.library.BluetoothService"/>
     </application>
 </manifest>

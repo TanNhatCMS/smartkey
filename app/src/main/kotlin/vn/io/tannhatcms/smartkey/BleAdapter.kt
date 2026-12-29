@@ -15,6 +15,7 @@ import com.inuker.bluetooth.library.search.SearchResult
 import vn.io.tannhatcms.smartkey.ble.EventType
 import vn.io.tannhatcms.smartkey.ble.MessageEvent
 import vn.io.tannhatcms.smartkey.ble.MyApplication
+import vn.io.tannhatcms.smartkey.log.AppLog
 import org.greenrobot.eventbus.EventBus
 
 class BleAdapter(private val mDatas: List<String>) :
@@ -66,6 +67,7 @@ class BleAdapter(private val mDatas: List<String>) :
             MyApplication.getInstance().isShowPwdTip = false
         } catch (e: Exception) {
             Log.e("BleAdapter", "createBond failed", e)
+            AppLog.e("BleAdapter", "createBond failed mac=$deviceMac", e)
         }
     }
 
