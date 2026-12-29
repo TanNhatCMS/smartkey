@@ -2,7 +2,6 @@ package vn.io.tannhatcms.smartkey.ui.dashboard
 
 import android.app.Dialog
 import android.content.Context
-import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -13,6 +12,7 @@ import android.widget.Toast
 import vn.io.tannhatcms.smartkey.R
 import vn.io.tannhatcms.smartkey.AppSetting
 import vn.io.tannhatcms.smartkey.ble.MyApplication
+import vn.io.tannhatcms.smartkey.log.AppLog
 
 class PwdDialog internal constructor(context: Context) : Dialog(context) {
 
@@ -53,7 +53,8 @@ class PwdDialog internal constructor(context: Context) : Dialog(context) {
             cancleButton.setOnClickListener { mDialog.dismiss() }
             confirmButton.setOnClickListener {
                 if (MyApplication.getInstance().lenzeSwitch.bleConnected == true) {
-                    Log.e("用户输入的密码是", editText2.text.toString())
+                    // Never log the password: AppLog persists to a shareable file.
+                    AppLog.d("PwdDialog", "new password entered, length=${editText2.text.length}")
                     if (editText2.text.length != 6) {
                         Toast.makeText(
                             mLayout.context,

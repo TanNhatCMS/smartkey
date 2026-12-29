@@ -1,0 +1,8 @@
+package com.inuker.bluetooth.library.connect.response
+
+import com.inuker.bluetooth.library.model.BleGattProfile
+
+/**
+ * Created by dingjikerbo on 2016/8/28.
+ */
+fun interface BleConnectResponse : BleTResponse<BleGattProfile>

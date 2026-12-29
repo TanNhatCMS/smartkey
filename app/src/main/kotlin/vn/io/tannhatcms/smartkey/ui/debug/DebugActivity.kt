@@ -2,7 +2,6 @@ package vn.io.tannhatcms.smartkey.ui.debug
 
 import android.content.Intent
 import android.os.Bundle
-import android.util.Log
 import android.view.View
 import android.widget.EditText
 import android.widget.Toast
@@ -13,6 +12,7 @@ import vn.io.tannhatcms.smartkey.ble.BleLogStore
 import vn.io.tannhatcms.smartkey.ble.EventType
 import vn.io.tannhatcms.smartkey.ble.MessageEvent
 import vn.io.tannhatcms.smartkey.ble.MyApplication
+import vn.io.tannhatcms.smartkey.log.AppLog
 import java.util.Locale
 
 /**
@@ -43,7 +43,7 @@ class DebugActivity : AppCompatActivity() {
             // so inject AFTER a delay (open Ghép đôi within ~5s).
             Toast.makeText(this, R.string.sim_fake_scan, Toast.LENGTH_LONG).show()
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                Log.e("FakeScan", "injecting fake devices")
+                AppLog.i("Debug", "injecting fake scan devices")
                 val app = MyApplication.getInstance()
                 val adapter = android.bluetooth.BluetoothAdapter.getDefaultAdapter()
                     ?: return@postDelayed

@@ -15,7 +15,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.provider.Settings
 import android.text.format.DateFormat
-import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -31,6 +30,7 @@ import vn.io.tannhatcms.smartkey.AppService
 import vn.io.tannhatcms.smartkey.AppSetting
 import vn.io.tannhatcms.smartkey.ble.MessageEvent
 import vn.io.tannhatcms.smartkey.ble.MyApplication
+import vn.io.tannhatcms.smartkey.log.AppLog
 import org.greenrobot.eventbus.EventBus
 import org.greenrobot.eventbus.Subscribe
 import org.greenrobot.eventbus.ThreadMode
@@ -82,7 +82,7 @@ class DashboardFragment : Fragment() {
         root.findViewById<View>(R.id.auto_open).setOnClickListener { setAutoOpen() }
         root.findViewById<View>(R.id.shake_open).setOnClickListener { setShakeOpen() }
         root.findViewById<View>(R.id.study).setOnClickListener {
-            Log.e("点击", "学习模式")
+            AppLog.i("Dashboard", "click: study key mode")
             isStudyClick = true
             MyApplication.getInstance().sendDataToBle(byteArrayOf(-91, 1, 7, 7))
         }
@@ -130,6 +130,9 @@ class DashboardFragment : Fragment() {
         root.findViewById<View>(R.id.row_applog).setOnClickListener {
             startActivity(Intent(context, vn.io.tannhatcms.smartkey.ui.debug.AppLogActivity::class.java))
         }
+        root.findViewById<View>(R.id.row_update).setOnClickListener {
+            activity?.let { vn.io.tannhatcms.smartkey.update.AppUpdater.checkAndPrompt(it) }
+        }
         auto_box = root.findViewById(R.id.checkbox_auto) as CompoundButton
         shake_box = root.findViewById(R.id.checkbox_shake) as CompoundButton
         tv_version = root.findViewById(R.id.tv_version) as TextView
@@ -150,7 +153,7 @@ class DashboardFragment : Fragment() {
                     return@setOnCheckedChangeListener
                 }
                 MyApplication.getInstance().lenzeSwitch.isAutoOpenAndClose = false
-                Log.e("取消自动关锁", "取消自动关锁")
+                AppLog.i("Dashboard", "auto lock cancelled")
                 MyApplication.getInstance().sendDataToBle(byteArrayOf(-93, 1, 0, 0))
             }
         }
@@ -191,7 +194,7 @@ class DashboardFragment : Fragment() {
                 PackageManager.DONT_KILL_APP
             )
         } catch (e: Exception) {
-            Log.e("BikeImage", "launcher icon swap failed", e)
+            AppLog.e("BikeImage", "launcher icon swap failed", e)
         }
     }
 
@@ -306,7 +309,7 @@ class DashboardFragment : Fragment() {
             }
             true
         } catch (e: Exception) {
-            Log.e("BikeImage", "save failed", e)
+                AppLog.e("BikeImage", "save failed", e)
             false
         }
     }
@@ -397,7 +400,7 @@ class DashboardFragment : Fragment() {
                     if (!isAuto) {
                         auto_box!!.isChecked = false
                         MyApplication.getInstance().lenzeSwitch.isAutoOpenAndClose = false
-                        Log.e("取消自动关锁", "取消自动关锁")
+                        AppLog.i("Dashboard", "auto lock cancelled")
                         MyApplication.getInstance().sendDataToBle(byteArrayOf(-93, 1, 0, 0))
                         return@setOnValueChanged
                     }
@@ -406,7 +409,7 @@ class DashboardFragment : Fragment() {
                     MyApplication.getInstance().lenzeSwitch.autoCloseDistance = value2
                     MyApplication.getInstance().sendDataToBle(byteArrayOf(-93, 1, 1, 1))
                     val value4 = byteArrayOf(-92, 2, value1.toByte(), value2.toByte(), (value1 + value2).toByte())
-                    Log.e("设置自动开锁:$value1", "设置自动开锁:$value2")
+                    AppLog.i("Dashboard", "set auto distances open=$value1 close=$value2")
                     Thread {
                         try {
                             Thread.sleep(500L)
@@ -424,16 +427,20 @@ class DashboardFragment : Fragment() {
 
     fun setShakeOpen() {
         val builder = MaterialAlertDialogBuilder(context!!)
-        builder.setTitle("摇一摇力度")
-        val cities = arrayOf("轻", "中", "重")
+        builder.setTitle(R.string.shake_sensitivity_title)
+        val cities = arrayOf(
+            getString(R.string.shake_light),
+            getString(R.string.shake_medium),
+            getString(R.string.shake_strong)
+        )
         chedkedItem = AppSetting.getInstance().shakeLevel
         builder.setSingleChoiceItems(cities, chedkedItem) { dialog, which ->
-            Toast.makeText(context, "你选择了" + cities[which], Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, getString(R.string.shake_selected, cities[which]), Toast.LENGTH_SHORT).show()
             chedkedItem = which
             dialog.dismiss()
             AppSetting.getInstance().setShakeLevel(which, true)
             shake_box!!.isChecked = true
-            Log.e("摇一摇", "打开")
+            AppLog.i("Dashboard", "shake sensitivity=$which")
             MyApplication.getInstance().lenzeSwitch.isAutoOpenAndClose = false
             MyApplication.getInstance().sendDataToBle(byteArrayOf(-93, 1, 0, 0))
         }

@@ -3,7 +3,7 @@ package vn.io.tannhatcms.smartkey
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.util.Log
+import vn.io.tannhatcms.smartkey.log.AppLog
 
 /**
  * Periodic keep-alive: re-starts the BLE service if the process died.
@@ -17,10 +17,10 @@ class WatchdogReceiver : BroadcastReceiver() {
         }
         try {
             context.startForegroundService(Intent(context, AppService::class.java))
-            Log.e("Watchdog", "service re-started")
+            AppLog.i("Watchdog", "service re-started")
         } catch (e: Exception) {
             // background FGS start can be blocked; sticky restart still applies
-            Log.e("Watchdog", "restart skipped: $e")
+            AppLog.w("Watchdog", "restart skipped: $e")
         }
     }
 }

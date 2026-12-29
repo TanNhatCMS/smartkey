@@ -7,7 +7,6 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
-import android.util.Log
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -27,6 +26,7 @@ import vn.io.tannhatcms.smartkey.BleListActivity
 import vn.io.tannhatcms.smartkey.ble.LenzeSwitch
 import vn.io.tannhatcms.smartkey.ble.MessageEvent
 import vn.io.tannhatcms.smartkey.ble.MyApplication
+import vn.io.tannhatcms.smartkey.log.AppLog
 import org.greenrobot.eventbus.EventBus
 import org.greenrobot.eventbus.Subscribe
 import org.greenrobot.eventbus.ThreadMode
@@ -56,7 +56,7 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
     private val counterTask = Runnable { engineClickCount = 0 }
     private val handler = Handler()
     private val runnable = Runnable {
-        Log.e("要发送", "$pressValue:")
+        AppLog.d("Home", "send pressValue=$pressValue")
         val value = byteArrayOf(-91, 1, pressValue.toByte(), pressValue.toByte())
         MyApplication.getInstance().sendDataToBle(value)
     }
@@ -82,7 +82,7 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
     }
 
     private fun initView() {
-        Log.e("初始化页面", "主页")
+        AppLog.d("Home", "initView")
         mediaPlayer = MediaPlayer()
         val root = rootView!!
         root.findViewById<View>(R.id.bleButton).setOnTouchListener(this)
@@ -284,7 +284,7 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
     }
 
     fun updateUIByDeviceState() {
-        Log.e("刷新界面111", "onMessageEvent")
+        AppLog.d("Home", "updateUIByDeviceState")
         val root = rootView ?: return
         val mySwitch: LenzeSwitch = MyApplication.getInstance().lenzeSwitch
         if (MyApplication.getInstance().lenzeSwitch.bleConnected == true) {
@@ -302,20 +302,20 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
             textViewPKE?.visibility = View.INVISIBLE
         }
         (root.findViewById<View>(R.id.state2) as TextView).text =
-            if (mySwitch.isLocked) "关锁状态" else "开锁状态"
+            getString(if (mySwitch.isLocked) R.string.state_locked else R.string.state_unlocked)
         (root.findViewById<View>(R.id.state3) as TextView).text =
-            if (mySwitch.isAccIsOn) "ACC打开" else "ACC关闭"
+            getString(if (mySwitch.isAccIsOn) R.string.state_acc_on else R.string.state_acc_off)
         (root.findViewById<View>(R.id.state4) as TextView).text =
-            if (mySwitch.isCarDoorIsopen) "车门打开" else "车门关闭"
+            getString(if (mySwitch.isCarDoorIsopen) R.string.state_door_open else R.string.state_door_closed)
         (root.findViewById<View>(R.id.state5) as TextView).text =
-            if (mySwitch.isShefang) "车设防中" else "车撤防中"
+            getString(if (mySwitch.isShefang) R.string.state_armed else R.string.state_disarmed)
         (root.findViewById<View>(R.id.state6) as TextView).text =
-            if (mySwitch.isCarWoring) "车启动中" else "车熄火中"
+            getString(if (mySwitch.isCarWoring) R.string.state_engine_running else R.string.state_engine_off)
         (root.findViewById<View>(R.id.state7) as TextView).text =
-            if (mySwitch.isAutoOpenAndClose) "自动开关锁" else "手动开关锁"
+            getString(if (mySwitch.isAutoOpenAndClose) R.string.state_auto_lock else R.string.state_manual_lock)
         // Bike-dependent header: Wave -> Honda logo image; else the text logo.
         val isWave = AppSetting.getInstance().isBikeWave()
-        Log.e("TitleLogo", "isWave=$isWave logoString=${AppSetting.getInstance().logoString}")
+        AppLog.d("Home", "titleLogo isWave=$isWave logo=${AppSetting.getInstance().logoString}")
         val titleLogo = root.findViewById<View>(R.id.iv_title_logo)
         titleLogo.visibility = if (isWave) View.VISIBLE else View.GONE
         val titleText = root.findViewById<View>(R.id.tv_title) as TextView
@@ -429,29 +429,29 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
     }
 
     private fun ivLockPress() {
-        handler.postDelayed({ if (ivLock) Log.e("长按", "iv_lock") }, longPressTime.toLong())
+        handler.postDelayed({ if (ivLock) AppLog.d("Home", "long press: iv_lock") }, longPressTime.toLong())
     }
 
     private fun ivUnlockPress() {
-        handler.postDelayed({ if (ivUnlock) Log.e("长按", "iv_unlock") }, longPressTime.toLong())
+        handler.postDelayed({ if (ivUnlock) AppLog.d("Home", "long press: iv_unlock") }, longPressTime.toLong())
     }
 
     private fun ivFindCarPress() {
-        handler.postDelayed({ if (ivFindCar) Log.e("长按", "iv_find_car") }, longPressTime.toLong())
+        handler.postDelayed({ if (ivFindCar) AppLog.d("Home", "long press: iv_find_car") }, longPressTime.toLong())
     }
 
     private fun ivMutePress() {
-        handler.postDelayed({ if (ivMute) Log.e("长按", "iv_mute") }, longPressTime.toLong())
+        handler.postDelayed({ if (ivMute) AppLog.d("Home", "long press: iv_mute") }, longPressTime.toLong())
     }
 
     private fun ivStartPress() {
-        handler.postDelayed({ if (ivStart) Log.e("长按", "iv_start") }, longPressTime.toLong())
+        handler.postDelayed({ if (ivStart) AppLog.d("Home", "long press: iv_start") }, longPressTime.toLong())
     }
 
     private fun ivMotoCarPress() {
         handler.postDelayed({
             if (isMotoCar) {
-                Log.e("长按", "iv_moto_Car")
+                AppLog.d("Home", "long press: moto_car")
                 val root = rootView ?: return@postDelayed
                 for (id in intArrayOf(R.id.state2, R.id.state3, R.id.state4, R.id.state5, R.id.state6, R.id.state7)) {
                     root.findViewById<View>(id).visibility = View.VISIBLE
@@ -462,7 +462,7 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
 
     override fun onTouch(view: View, motionEvent: MotionEvent): Boolean {
         if (motionEvent.action == MotionEvent.ACTION_DOWN) {
-            Log.e("点击", "按下")
+            AppLog.d("Home", "touch ACTION_DOWN")
             when (view.id) {
                 R.id.btn_power -> {
                     if (MyApplication.isConnected()) {
@@ -479,7 +479,7 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
                     (rootView!!.findViewById<View>(R.id.iv_find_car) as ImageView)
                         .setImageResource(R.drawable.iv_findcar_src_nor)
                     ivFindCar = true
-                    Log.e("iv_find_car", "iv_find_car")
+                    AppLog.i("Home", "press: find car")
                     splashLight()
                     restoreCarBg()
                     MyApplication.getInstance().sendDataToBle(byteArrayOf(-91, 1, 4, 4))
@@ -489,7 +489,7 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
                 R.id.iv_lock -> {
                     shouldUpdateLokState = false
                     playSound(R.raw.bi_lock, 1, 1)
-                    Log.e("iv_lock", "iv_lock")
+                    AppLog.i("Home", "press: lock")
                     ivLock = true
                     splashLight()
                     updateUIByDeviceState()
@@ -503,7 +503,7 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
                 }
                 R.id.iv_mute -> {
                     ivMute = true
-                    Log.e("iv_mute", "iv_mute")
+                    AppLog.i("Home", "press: mute")
                     splashLight()
                     restoreCarBg()
                     MyApplication.getInstance().sendDataToBle(byteArrayOf(-91, 1, 3, 3))
@@ -516,7 +516,7 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
                     ivStart = true
                     (rootView!!.findViewById<View>(R.id.iv_start) as ImageView)
                         .setBackgroundResource(R.drawable.iv_start2)
-                    Log.e("iv_start", "iv_start")
+                    AppLog.i("Home", "press: start")
                     splashLight()
                     restoreCarBg()
                     if (AppSetting.getInstance().isBiometricOn) {
@@ -542,13 +542,13 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
                         .setImageResource(R.drawable.iv_unlock_src_nor)
                 }
                 R.id.moto_car -> {
-                    Log.e("点击", "摩托车")
+                    AppLog.d("Home", "touch: moto_car")
                     isMotoCar = true
                     ivMotoCarPress()
                 }
             }
         } else if (motionEvent.action == MotionEvent.ACTION_UP) {
-            Log.e("点击", "抬起")
+            AppLog.d("Home", "touch ACTION_UP")
             when (view.id) {
                 R.id.iv_find_car -> {
                     (rootView!!.findViewById<View>(R.id.iv_find_car) as ImageView)
@@ -556,12 +556,12 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
                     MyApplication.getInstance().sendDataToBle(byteArrayOf(-91, 1, 20, 20))
                     stopPress()
                     ivFindCar = false
-                    Log.e("点击", "3")
+                    AppLog.d("Home", "release: find car")
                 }
                 R.id.iv_lock -> {
                     ivLock = false
                     MyApplication.getInstance().sendDataToBle(byteArrayOf(-91, 1, 18, 18))
-                    Log.e("点击", "1")
+                    AppLog.d("Home", "release: lock")
                     stopPress()
                     shouldUpdateLokState = true
                     val lockImg = rootView!!.findViewById<View>(R.id.iv_lock) as ImageView
@@ -579,21 +579,21 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
                     MyApplication.getInstance().sendDataToBle(byteArrayOf(-91, 1, 19, 19))
                     stopPress()
                     ivMute = false
-                    Log.e("点击", "4")
+                    AppLog.d("Home", "release: mute")
                 }
                 R.id.iv_start -> {
                     (rootView!!.findViewById<View>(R.id.iv_start) as ImageView)
                         .setBackgroundResource(R.drawable.iv_start1)
                     MyApplication.getInstance().sendDataToBle(byteArrayOf(-91, 1, 22, 22))
                     stopPress()
-                    Log.e("点击", "5")
+                    AppLog.d("Home", "release: start")
                     ivStart = false
                 }
                 R.id.iv_unlock -> {
                     MyApplication.getInstance().sendDataToBle(byteArrayOf(-91, 1, 17, 17))
                     ivUnlock = false
                     stopPress()
-                    Log.e("点击", "2")
+                    AppLog.d("Home", "release: unlock")
                     shouldUpdateLokState = true
                     val unlockImg = rootView!!.findViewById<View>(R.id.iv_unlock) as ImageView
                     if (!MyApplication.getInstance().lenzeSwitch.isLocked &&
@@ -606,7 +606,7 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
                 }
                 R.id.moto_car -> {
                     stopPress()
-                    Log.e("点击", "抬起")
+                    AppLog.d("Home", "touch ACTION_UP")
                     isMotoCar = false
                 }
             }

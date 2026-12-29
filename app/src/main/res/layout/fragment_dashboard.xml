@@ -568,6 +568,49 @@
                 android:layout_height="1dp"
                 android:layout_marginLeft="54dp" />
             <LinearLayout
+                android:id="@+id/row_update"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:background="?attr/selectableItemBackground"
+                android:paddingLeft="16dp"
+                android:paddingRight="10dp"
+                android:layout_width="match_parent"
+                android:layout_height="60dp">
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:src="@drawable/ic_set_info" android:tint="@color/settings_accent"
+                    android:layout_marginRight="14dp" />
+                <LinearLayout
+                    android:orientation="vertical"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginRight="8dp">
+                    <TextView
+                        android:textSize="16sp"
+                        android:textColor="@color/settings_title"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/settings_row_update" />
+                    <TextView
+                        android:textSize="12sp"
+                        android:textColor="@color/settings_subtitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/settings_row_update2" />
+                </LinearLayout>
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:src="@drawable/ic_set_chevron" android:tint="@color/settings_accent" />
+            </LinearLayout>
+            <View
+                android:background="@color/settings_divider"
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginLeft="54dp" />
+            <LinearLayout
                 android:id="@id/deviceName"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"

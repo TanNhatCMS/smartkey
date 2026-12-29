@@ -20,7 +20,6 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.SystemClock
 import android.os.Vibrator
-import android.util.Log
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import vn.io.tannhatcms.smartkey.R
@@ -84,23 +83,26 @@ class AppService : Service() {
             }
             if (AppSetting.getInstance().isWalkAwayLockOn && MyApplication.isConnected()) {
                 MyApplication.getInstance().bluetoothClient!!.readRssi(
-                    AppSetting.getInstance().bindMac
-                ) { code, rssi ->
-                    if (code != 0 || rssi == null) {
-                        return@readRssi
+                    AppSetting.getInstance().bindMac,
+                    object : BleReadRssiResponse {
+                        override fun onResponse(code: Int, rssi: Int?) {
+                            if (code != 0 || rssi == null) {
+                                return
+                            }
+                            AppLog.d("WalkAway", "rssi=$rssi")
+                            if (rssi < WALKAWAY_RSSI_THRESHOLD) {
+                                walkAwayMiss++
+                            } else {
+                                walkAwayMiss = 0
+                            }
+                            if (walkAwayMiss >= WALKAWAY_MISS_LIMIT) {
+                                walkAwayMiss = 0
+                                MyApplication.getInstance().sendQuickCommand(MyApplication.CMD_LOCK)
+                                Toast.makeText(this@AppService, R.string.walkaway_locked_toast, Toast.LENGTH_LONG).show()
+                            }
+                        }
                     }
-                    Log.e("WalkAway", "rssi=$rssi")
-                    if (rssi < WALKAWAY_RSSI_THRESHOLD) {
-                        walkAwayMiss++
-                    } else {
-                        walkAwayMiss = 0
-                    }
-                    if (walkAwayMiss >= WALKAWAY_MISS_LIMIT) {
-                        walkAwayMiss = 0
-                        MyApplication.getInstance().sendQuickCommand(MyApplication.CMD_LOCK)
-                        Toast.makeText(this@AppService, R.string.walkaway_locked_toast, Toast.LENGTH_LONG).show()
-                    }
-                }
+                )
             }
             handler.postDelayed(this, WALKAWAY_POLL_MS)
         }
@@ -273,7 +275,7 @@ class AppService : Service() {
                 SystemClock.elapsedRealtime() + interval, interval, pi
             )
         } catch (e: Exception) {
-            Log.e("AppService", "watchdog schedule failed: $e")
+            AppLog.w("AppService", "watchdog schedule failed: $e")
         }
     }
 
@@ -365,12 +367,12 @@ class AppService : Service() {
                     found.latitude.toFloat(), found.longitude.toFloat(),
                     System.currentTimeMillis()
                 )
-                Log.e("ParkLocation", "saved ${found.latitude},${found.longitude}")
+                AppLog.i("ParkLocation", "saved ${found.latitude},${found.longitude}")
             } else {
-                Log.e("ParkLocation", "no location available")
+                AppLog.w("ParkLocation", "no location available")
             }
         } catch (e: SecurityException) {
-            Log.e("ParkLocation", "no location permission")
+            AppLog.w("ParkLocation", "no location permission")
         }
     }
     }

@@ -9,8 +9,8 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
-        maven { url 'https://maven.aliyun.com/repository/jcenter' }  // JCenter artifacts (read-only mirror)
         mavenCentral()
+        maven { url 'https://maven.aliyun.com/repository/jcenter' }  // JCenter artifacts (read-only mirror)
         maven { url 'https://jitpack.io' }
     }
 }

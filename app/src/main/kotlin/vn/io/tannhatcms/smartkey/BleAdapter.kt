@@ -3,7 +3,6 @@ package vn.io.tannhatcms.smartkey
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.view.LayoutInflater
-import android.util.Log
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -29,13 +28,13 @@ class BleAdapter(private val mDatas: List<String>) :
 
     override fun onBindViewHolder(holder: VH, position: Int) {
         val result: SearchResult? = MyApplication.getInstance().bleDeviceHashMap[mDatas[position]]
-        val deviceName = result?.name
+        val deviceName = result?.getName()
         holder.name.text = if (deviceName.isNullOrBlank() || deviceName == "NULL") {
             holder.name.context.getString(R.string.ble_no_name)
         } else {
             deviceName
         }
-        holder.mac.text = result?.address ?: mDatas[position]
+        holder.mac.text = result?.getAddress() ?: mDatas[position]
         // Faithful to the original: the whole bind/connect/bond sequence fires on
         // ACTION_DOWN (touch), not on click.
         holder.row.setOnTouchListener { view, motionEvent ->
@@ -66,7 +65,6 @@ class BleAdapter(private val mDatas: List<String>) :
             mDevice.createBond()
             MyApplication.getInstance().isShowPwdTip = false
         } catch (e: Exception) {
-            Log.e("BleAdapter", "createBond failed", e)
             AppLog.e("BleAdapter", "createBond failed mac=$deviceMac", e)
         }
     }

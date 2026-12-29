@@ -6,10 +6,10 @@ import android.content.Context
 import android.content.Intent
 import android.location.LocationManager
 import android.os.Build
-import android.util.Log
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.yanzhenjie.permission.runtime.Permission
+import vn.io.tannhatcms.smartkey.log.AppLog
 
 class BlePermissionHelper {
 
@@ -35,14 +35,14 @@ class BlePermissionHelper {
 
     fun requestGpsPermissions() {
         if (Build.VERSION.SDK_INT >= 23 && !isLocationPermission) {
-            Log.e(TAG, "request gps permission")
+            AppLog.i(TAG, "requesting GPS permission")
             ActivityCompat.requestPermissions(mActivity!!, gpsPermissions, 2)
         }
     }
 
     fun requestBlePermissions() {
         if (Build.VERSION.SDK_INT >= 31 && !isBlPermission) {
-            Log.e(TAG, "request bl ")
+            AppLog.i(TAG, "requesting BLUETOOTH_SCAN/CONNECT permission")
             ActivityCompat.requestPermissions(mActivity!!, blPermissions, 3)
         }
     }
@@ -149,7 +149,7 @@ class BlePermissionHelper {
             if (ActivityCompat.checkSelfPermission(mActivity ?: mContext, permission) != 0 &&
                 !ActivityCompat.shouldShowRequestPermissionRationale(mActivity!!, permission)
             ) {
-                Log.e(TAG, "show dialog$permission")
+                AppLog.w(TAG, "permission permanently denied: $permission")
                 return
             }
         }

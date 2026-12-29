@@ -9,6 +9,7 @@ import android.content.Intent
 import android.widget.RemoteViews
 import vn.io.tannhatcms.smartkey.R
 import vn.io.tannhatcms.smartkey.ble.MyApplication
+import vn.io.tannhatcms.smartkey.log.AppLog
 
 /** Home-screen widget: lock/ACC/engine/mode status + 5 command buttons. */
 class CarWidgetProvider : AppWidgetProvider() {
@@ -52,7 +53,7 @@ class CarWidgetProvider : AppWidgetProvider() {
                     updateWidget(context, manager, id)
                 }
             } catch (e: Exception) {
-                android.util.Log.e("CarWidget", "updateAll failed", e)
+                AppLog.e("CarWidget", "updateAll failed", e)
             }
         }
 
@@ -107,7 +108,7 @@ class CarWidgetProvider : AppWidgetProvider() {
             try {
                 manager.updateAppWidget(appWidgetId, views)
             } catch (e: Exception) {
-                android.util.Log.e("CarWidget", "updateWidget failed", e)
+                AppLog.e("CarWidget", "updateWidget failed", e)
             }
         }
     }

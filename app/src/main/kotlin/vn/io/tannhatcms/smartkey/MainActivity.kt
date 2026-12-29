@@ -10,7 +10,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
-import android.util.Log
 import androidx.appcompat.app.AppCompatActivity
 import androidx.navigation.Navigation
 import androidx.navigation.ui.AppBarConfiguration
@@ -21,6 +20,7 @@ import vn.io.tannhatcms.smartkey.databinding.ActivityMainBinding
 import vn.io.tannhatcms.smartkey.ble.MessageEvent
 import vn.io.tannhatcms.smartkey.ble.EventType
 import vn.io.tannhatcms.smartkey.ble.MyApplication
+import vn.io.tannhatcms.smartkey.log.AppLog
 import vn.io.tannhatcms.smartkey.ui.dashboard.PwdErrorDialog
 import com.yanzhenjie.permission.AndPermission
 import com.yanzhenjie.permission.runtime.Permission
@@ -86,7 +86,7 @@ class MainActivity : AppCompatActivity() {
     override fun onRestart() {
         super.onRestart()
         if (AndPermission.hasPermissions(this, Permission.ACCESS_FINE_LOCATION)) {
-            Log.e("权限", "同意定位")
+            AppLog.i("MainActivity", "location permission granted")
         } else {
             MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.tip_loc_1)
@@ -104,7 +104,7 @@ class MainActivity : AppCompatActivity() {
         MyApplication.getInstance().checkBluetooth()
         blePermissionHelper = BlePermissionHelper(this)
         if (AndPermission.hasPermissions(this, Permission.ACCESS_FINE_LOCATION)) {
-            Log.e("权限", "同意定位")
+            AppLog.i("MainActivity", "location permission granted")
         } else {
             MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.tip_loc_1)
@@ -124,7 +124,7 @@ class MainActivity : AppCompatActivity() {
         if (!BlePermissionHelper(this).isBlPermission) {
             return
         }
-        if (MyApplication.getInstance().bluetoothClient!!.isBluetoothOpened) {
+        if (MyApplication.getInstance().bluetoothClient!!.isBluetoothOpened()) {
             return
         }
         MaterialAlertDialogBuilder(this)
@@ -135,7 +135,7 @@ class MainActivity : AppCompatActivity() {
         try {
             MyApplication.getInstance().bluetoothClient!!.openBluetooth()
         } catch (e: Exception) {
-            Log.e("MainActivity", "openBluetooth failed", e)
+            AppLog.e("MainActivity", "openBluetooth failed", e)
         }
     }
 

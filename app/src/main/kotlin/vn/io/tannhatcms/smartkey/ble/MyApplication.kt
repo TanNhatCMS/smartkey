@@ -4,7 +4,6 @@ import android.app.Application
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Handler
-import android.util.Log
 import android.widget.Toast
 import vn.io.tannhatcms.smartkey.R
 import androidx.appcompat.app.AppCompatDelegate
@@ -12,8 +11,11 @@ import com.inuker.bluetooth.library.BluetoothClient
 import com.inuker.bluetooth.library.connect.listener.BleConnectStatusListener
 import com.inuker.bluetooth.library.connect.listener.BluetoothStateListener
 import com.inuker.bluetooth.library.connect.options.BleConnectOptions
+import com.inuker.bluetooth.library.connect.response.BleConnectResponse
 import com.inuker.bluetooth.library.connect.response.BleNotifyResponse
+import com.inuker.bluetooth.library.connect.response.BleReadResponse
 import com.inuker.bluetooth.library.connect.response.BleWriteResponse
+import com.inuker.bluetooth.library.model.BleGattProfile
 import com.inuker.bluetooth.library.receiver.listener.BluetoothBondListener
 import com.inuker.bluetooth.library.search.SearchRequest
 import vn.io.tannhatcms.smartkey.BuildConfig
@@ -71,7 +73,7 @@ class MyApplication : Application() {
 
     private val mBluetoothBondListener = object : BluetoothBondListener() {
         override fun onBondStateChanged(mac: String, bondState: Int) {
-            Log.e("bond state changed $mac", "value:")
+            AppLog.i("BLE", "bond state changed mac=$mac")
             getPwd()
             checkBluetooth()
         }
@@ -100,7 +102,6 @@ class MyApplication : Application() {
 
     private val mBleConnectStatusListener = object : BleConnectStatusListener() {
         override fun onConnectStatusChanged(mac: String, status: Int) {
-            Log.e("connect status", "device $mac status $status")
             AppLog.i("BLE", "connect status=$status mac=$mac")
             if (status == 16) {
                 lenzeSwitch.deviceMac = mac
@@ -115,21 +116,25 @@ class MyApplication : Application() {
                 bluetoothClient!!.read(
                     mac,
                     UUID.fromString("0000180F-0000-1000-8000-00805f9b34fb"),
-                    UUID.fromString("00002a19-0000-1000-8000-00805f9b34fb")
-                ) { code, data ->
-                    Log.e("", "device battery $mac ${data[0]}")
-                    batteryLevel = data[0].toInt()
-                    if (batteryLevel > 0) {
-                        hasBattery = true
-                        EventBus.getDefault().post(MessageEvent(EventType.BT_BATTERY_GET, null))
+                    UUID.fromString("00002a19-0000-1000-8000-00805f9b34fb"),
+                    object : BleReadResponse {
+                        override fun onResponse(code: Int, data: ByteArray?) {
+                            if (code != 0 || data == null || data.isEmpty()) return
+                            AppLog.i("BLE", "battery read mac=$mac level=${data[0]}")
+                            batteryLevel = data[0].toInt()
+                            if (batteryLevel > 0) {
+                                hasBattery = true
+                                EventBus.getDefault().post(MessageEvent(EventType.BT_BATTERY_GET, null))
+                            }
+                        }
                     }
-                }
+                )
                 Handler().postDelayed({ getDeviceState() }, 200L)
                 Handler().postDelayed({ getPwd(); getDeviceState() }, 1200L)
                 Handler().postDelayed({ getPwd() }, 2000L)
                 Handler().postDelayed({ getDeviceState() }, 3500L)
             } else if (status == 32) {
-                Log.e("connect status", "device $mac disconnected")
+                AppLog.i("BLE", "device $mac disconnected")
                 pwdDefaultWarned = false
                 notifyReady = false
                 notifyRetryHandler.removeCallbacks(notifyRetryRunnable)
@@ -144,7 +149,7 @@ class MyApplication : Application() {
 
     val searchResponse = object : SearchResponse {
         override fun onSearchStarted() {
-            Log.e("开始扫描", "扫描开始")
+            AppLog.i("BLE", "scan started")
             isScanning = true
             bleDeviceHashMap.clear()
             EventBus.getDefault().post(MessageEvent(EventType.BT_START_SCAN, null))
@@ -152,17 +157,19 @@ class MyApplication : Application() {
 
         override fun onDeviceFounded(device: SearchResult) {
             isScanning = true
-            if (device.name.isEmpty() || device.name.endsWith("NULL") ||
-                device.scanRecord[30] != 102.toByte() || device.scanRecord[31] != 1.toByte()
+            val record = device.scanRecord
+            if (device.getName().isEmpty() || device.getName().endsWith("NULL") ||
+                record == null || record.size < 32 ||
+                record[30] != 102.toByte() || record[31] != 1.toByte()
             ) {
                 return
             }
-            bleDeviceHashMap[device.address] = device
+            bleDeviceHashMap[device.getAddress()] = device
             EventBus.getDefault().post(MessageEvent(EventType.BT_UPDATE_SCAN, null))
         }
 
         override fun onSearchStopped() {
-            Log.e("开始扫描", "扫描结束")
+            AppLog.i("BLE", "scan stopped")
             isScanning = false
             EventBus.getDefault().post(MessageEvent(EventType.BT_END_SCAN, null))
         }
@@ -188,16 +195,18 @@ class MyApplication : Application() {
                     if (batteryInt1 > 0 || batteryInt2 > 0 || batteryLevel > 0) {
                         hasBattery = true
                         batteryV = "$batteryInt1.$batteryInt2"
-                        Log.e("电量消息", "获取成功")
+                        AppLog.i("BLE", "battery rx ok")
                         EventBus.getDefault().post(MessageEvent(EventType.BT_BATTERY_GET, null))
                     }
                     return
                 }
                 val decode = BleAesUtils.decryptAES(value) ?: return
                 BleLogStore.add("RX", decode, BleLogStore.describe(decode))
-                for (i in decode.indices) {
-                    Log.e("设备通知消息:$i:", BleAesUtils.byteToHex(decode[i].toInt()) + ":" + decode[i])
-                }
+                AppLog.d(
+                    "BLE",
+                    "rx ${decode.joinToString(" ") { String.format("%02X", it.toInt() and 0xFF) }}" +
+                        " (${BleLogStore.describe(decode)})"
+                )
                 dealDeviceMessage(decode)
                 return
             }
@@ -213,7 +222,7 @@ class MyApplication : Application() {
         }
 
         override fun onResponse(code: Int) {
-            Log.e("设备通知消息-2", "$code-")
+            AppLog.d("BLE", "notify onResponse code=$code")
             if (code == 0) {
                 // Library stored our listener: replies will now reach onNotify.
                 notifyRetryCount = 0
@@ -232,12 +241,10 @@ class MyApplication : Application() {
             if (notifyRetryCount < NOTIFY_MAX_RETRY) {
                 notifyRetryCount++
                 val delay = NOTIFY_RETRY_DELAY_MS * notifyRetryCount
-                Log.e("notify", "subscribe failed code=$code, retry #$notifyRetryCount in ${delay}ms")
                 AppLog.w("BLE", "notify failed code=$code, retry #$notifyRetryCount in ${delay}ms")
                 notifyRetryHandler.removeCallbacks(notifyRetryRunnable)
                 notifyRetryHandler.postDelayed(notifyRetryRunnable, delay)
             } else {
-                Log.e("notify", "subscribe failed code=$code after $NOTIFY_MAX_RETRY retries, reconnecting")
                 AppLog.e("BLE", "notify failed code=$code after $NOTIFY_MAX_RETRY retries, forcing reconnect")
                 notifyRetryCount = 0
                 val mac = AppSetting.getInstance().bindMac
@@ -258,7 +265,7 @@ class MyApplication : Application() {
 
     private val runnable = object : Runnable {
         override fun run() {
-            Log.e("执行", "我执行")
+            AppLog.d("BLE", "tx pump tick")
             if (!enList.isEmpty()) {
                 bluetoothClient!!.writeNoRsp(
                     AppSetting.getInstance().bindMac,
@@ -268,7 +275,7 @@ class MyApplication : Application() {
                     object : BleWriteResponse {
                         override fun onResponse(code: Int) {
                             if (code == 0) {
-                                Log.e("写成功4", "XIE1 ")
+                                AppLog.d("BLE", "writeNoRsp ok")
                             } else {
                                 AppLog.w("BLE", "writeNoRsp failed code=$code")
                             }
@@ -330,15 +337,19 @@ class MyApplication : Application() {
         bluetoothClient!!.read(
             AppSetting.getInstance().bindMac,
             UUID.fromString("0000180F-0000-1000-8000-00805f9b34fb"),
-            UUID.fromString("00002a19-0000-1000-8000-00805f9b34fb")
-        ) { code, data ->
-            Log.e("", "device battery ${AppSetting.getInstance().bindMac} ${data[0]}")
-            batteryLevel = data[0].toInt()
-            if (batteryLevel > 0) {
-                hasBattery = true
-                EventBus.getDefault().post(MessageEvent(EventType.BT_BATTERY_GET, null))
+            UUID.fromString("00002a19-0000-1000-8000-00805f9b34fb"),
+            object : BleReadResponse {
+                override fun onResponse(code: Int, data: ByteArray?) {
+                    if (code != 0 || data == null || data.isEmpty()) return
+                    AppLog.i("BLE", "battery read level=${data[0]}")
+                    batteryLevel = data[0].toInt()
+                    if (batteryLevel > 0) {
+                        hasBattery = true
+                        EventBus.getDefault().post(MessageEvent(EventType.BT_BATTERY_GET, null))
+                    }
+                }
             }
-        }
+        )
     }
 
     fun getBatteryV() {
@@ -347,10 +358,13 @@ class MyApplication : Application() {
             AppSetting.getInstance().bindMac,
             UUID.fromString("0000FFE0-0000-1000-8000-00805f9b34fb"),
             UUID.fromString("0000FFE2-0000-1000-8000-00805f9b34fb"),
-            ctrData
-        ) { code ->
-            if (code == 0) Log.e("写成功4", "XIE getBatteryV ")
-        }
+            ctrData,
+            object : BleWriteResponse {
+                override fun onResponse(code: Int) {
+                    if (code == 0) AppLog.d("BLE", "write ok: getBatteryV")
+                }
+            }
+        )
     }
 
     fun startScan(activity: android.app.Activity) {
@@ -376,7 +390,7 @@ class MyApplication : Application() {
     fun bindDevice(deviceMac: String, deviceName: String? = null) {
         AppSetting.getInstance().setBindMac(deviceMac)
         val scanResult = bleDeviceHashMap[deviceMac]
-        val rawName = scanResult?.name ?: deviceName
+        val rawName = scanResult?.getName() ?: deviceName
         val name = if (rawName.isNullOrBlank() || rawName == "NULL") null else rawName
         if (name != null) {
             AppSetting.getInstance().setBindDeviceName(name)
@@ -397,23 +411,29 @@ class MyApplication : Application() {
         connectPermWarned = false
         bluetoothClient!!.stopSearch()
         bluetoothClient!!.registerConnectStatusListener(deviceMac, mBleConnectStatusListener)
-        Log.e("蓝牙", "开始连接到设备$deviceMac")
-        bluetoothClient!!.connect(deviceMac, options) { code, data ->
-            Log.e("$deviceMac 蓝牙Code:$code", "结果1:$data")
-            if (code == 0) {
-                EventBus.getDefault().post(MessageEvent(EventType.BT_CONNECTED, null))
+        AppLog.i("BLE", "connecting $deviceMac")
+        bluetoothClient!!.connect(
+            deviceMac,
+            options,
+            object : BleConnectResponse {
+                override fun onResponse(code: Int, data: BleGattProfile?) {
+                    AppLog.i("BLE", "connect result mac=$deviceMac code=$code")
+                    if (code == 0) {
+                        EventBus.getDefault().post(MessageEvent(EventType.BT_CONNECTED, null))
+                    }
+                }
             }
-        }
+        )
     }
 
     fun onShakeClick() {
         if (lenzeSwitch.isLocked) {
-            Log.e("服务", "震动开锁")
+            AppLog.i("BLE", "shake -> unlock")
             lenzeSwitch.isLocked = false
             sendDataToBle(byteArrayOf(-91, 1, 1, 1))
             return
         }
-        Log.e("服务", "震动关锁")
+        AppLog.i("BLE", "shake -> lock")
         lenzeSwitch.isLocked = true
         sendDataToBle(byteArrayOf(-91, 1, 2, 2))
     }
@@ -439,7 +459,7 @@ class MyApplication : Application() {
     }
 
     fun setDeviceNewName(newName: String) {
-        Log.e("设备名", "长度" + newName.length)
+        AppLog.i("BLE", "setDeviceNewName length=${newName.length}")
         val rawData = ByteArray(newName.length + 3)
         rawData[0] = (-94).toByte()
         rawData[1] = newName.length.toByte()
@@ -453,7 +473,7 @@ class MyApplication : Application() {
     }
 
     fun getDeviceState() {
-        Log.e("设备消息", "获取设备消息")
+        AppLog.d("BLE", "getDeviceState")
         val ctrData = ByteArray(16)
         ctrData[0] = (-90).toByte()
         val enData = BleAesUtils.encryptAES(ctrData)
@@ -461,23 +481,29 @@ class MyApplication : Application() {
             AppSetting.getInstance().bindMac,
             UUID.fromString("0000FFE0-0000-1000-8000-00805f9b34fb"),
             UUID.fromString("0000FFE2-0000-1000-8000-00805f9b34fb"),
-            enData
-        ) { code ->
-            if (code == 0) Log.e("写成功4", "XIE getDeviceState ")
-        }
+            enData,
+            object : BleWriteResponse {
+                override fun onResponse(code: Int) {
+                    if (code == 0) AppLog.d("BLE", "write ok: getDeviceState")
+                }
+            }
+        )
     }
 
     fun getPwd() {
-        Log.e("设备消息", "获取设备密码")
+        AppLog.d("BLE", "getPwd")
         val ctrData = byteArrayOf((-80).toByte(), 0, 0)
         bluetoothClient!!.write(
             AppSetting.getInstance().bindMac,
             UUID.fromString("0000FFE0-0000-1000-8000-00805f9b34fb"),
             UUID.fromString("0000FFE2-0000-1000-8000-00805f9b34fb"),
-            ctrData
-        ) { code ->
-            if (code == 0) Log.e("写成功4", "XIE getPwd ")
-        }
+            ctrData,
+            object : BleWriteResponse {
+                override fun onResponse(code: Int) {
+                    if (code == 0) AppLog.d("BLE", "write ok: getPwd")
+                }
+            }
+        )
     }
 
     fun startSend() {
@@ -493,7 +519,6 @@ class MyApplication : Application() {
         // never the library's 32/16 codes, and a GATT whose FFE1 subscription
         // failed is deaf — require notifyReady as well.
         if (!notifyReady || bluetoothClient!!.getConnectStatus(AppSetting.getInstance().bindMac) != 2) {
-            Log.e("发送数据", "not connected or notify not ready, drop command")
             AppLog.w(
                 "BLE",
                 "TX dropped cmd=${values.getOrNull(2) ?: 0} (notifyReady=$notifyReady " +
@@ -508,9 +533,11 @@ class MyApplication : Application() {
         }
         BleLogStore.add("TX", values, BleLogStore.describe(values))
         val enData = BleAesUtils.encryptAES(ctrData)
-        for (i in ctrData.indices) {
-            Log.e("发送数据:$i", "" + Integer.toHexString(ctrData[i].toInt()))
-        }
+        AppLog.d(
+            "BLE",
+            "tx ${ctrData.joinToString(" ") { String.format("%02X", it.toInt() and 0xFF) }}" +
+                " (${BleLogStore.describe(values)})"
+        )
         if (enList.isEmpty()) {
             enData?.let { enList.add(it) }
             startSend()

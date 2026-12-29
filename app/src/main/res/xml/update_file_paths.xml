@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- OTA APKs downloaded into filesDir/update/ -->
+    <files-path
+        name="update"
+        path="update/" />
+</paths>

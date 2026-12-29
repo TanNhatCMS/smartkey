@@ -1,10 +1,10 @@
 package vn.io.tannhatcms.smartkey
 
-import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 import vn.io.tannhatcms.smartkey.ble.BleAesUtils
 import vn.io.tannhatcms.smartkey.ble.MyApplication
+import vn.io.tannhatcms.smartkey.log.AppLog
 
 /** A paired bike profile (one lock device). */
 data class BleProfile(val mac: String, val name: String)
@@ -69,9 +69,9 @@ class AppSetting private constructor() {
                 }
             }
         } catch (e: Exception) {
-            Log.e("AppSetting", "profiles parse failed", e)
+            AppLog.e("AppSetting", "profiles parse failed", e)
         }
-        Log.e("获取shakeLevel", shakeLevel.toString() + "")
+        AppLog.d("AppSetting", "getShakeLevel=$shakeLevel")
         BleAesUtils.setNewKey(password)
     }
 
@@ -141,7 +141,7 @@ class AppSetting private constructor() {
         MyApplication.getInstance().applicationContext
             .getSharedPreferences("save", 0)
             .edit().putString("bindMac", bindMac).commit()
-        Log.e("bindMac", bindMac + "")
+        AppLog.d("AppSetting", "setBindMac=$bindMac")
     }
 
     fun setShakeLevel(level: Int, shakeOn: Boolean) {
@@ -155,7 +155,7 @@ class AppSetting private constructor() {
             editor.putInt("shakeLevel", level)
         }
         editor.putBoolean("isShakeOn", shakeOn).commit()
-        Log.e("设置shakeLevel", level.toString() + "")
+        AppLog.d("AppSetting", "setShakeLevel=$level shakeOn=$shakeOn")
     }
 
     fun setPassword(newPwd: String) {
@@ -163,7 +163,9 @@ class AppSetting private constructor() {
         MyApplication.getInstance().applicationContext
             .getSharedPreferences("save", 0)
             .edit().putString("password", newPwd).commit()
-        Log.e("password", newPwd + "")
+        // Never log the password itself: AppLog is persisted to a file and can
+        // be shared from the in-app viewer.
+        AppLog.d("AppSetting", "setPassword length=${newPwd.length}")
     }
 
     fun setLogoString(logo: String) {
@@ -171,7 +173,7 @@ class AppSetting private constructor() {
         MyApplication.getInstance().applicationContext
             .getSharedPreferences("save", 0)
             .edit().putString("logoString", logo).commit()
-        Log.e("logoString", logo + "")
+        AppLog.d("AppSetting", "setLogoString=$logo")
     }
 
     fun setParkLocation(lat: Float, lng: Float, time: Long) {

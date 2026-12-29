@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Bundle
-import android.util.Log
 import android.graphics.Color
 import android.view.Gravity
 import android.view.View
@@ -20,6 +19,7 @@ import vn.io.tannhatcms.smartkey.R
 import vn.io.tannhatcms.smartkey.ble.EventType
 import vn.io.tannhatcms.smartkey.ble.MessageEvent
 import vn.io.tannhatcms.smartkey.ble.MyApplication
+import vn.io.tannhatcms.smartkey.log.AppLog
 import org.greenrobot.eventbus.EventBus
 import org.greenrobot.eventbus.Subscribe
 import org.greenrobot.eventbus.ThreadMode
@@ -38,7 +38,7 @@ class BleListActivity : AppCompatActivity(), View.OnClickListener {
             if (intent.action == "android.bluetooth.device.action.BOND_STATE_CHANGED") {
                 val device = intent.getParcelableExtra<BluetoothDevice>("android.bluetooth.device.extra.DEVICE")
                 val state = intent.getIntExtra("android.bluetooth.device.extra.BOND_STATE", 10)
-                Log.e("广播 ", device?.address ?: "")
+                AppLog.i("BleList", "bond broadcast mac=${device?.address ?: ""} state=$state")
                 if (state == 12 && device?.address == AppSetting.getInstance().bindMac) {
                     onBackPressed()
                 }
@@ -157,7 +157,7 @@ class BleListActivity : AppCompatActivity(), View.OnClickListener {
             EventType.BT_CONNECTING -> {
                 val scanResult = MyApplication.getInstance().connectScanResult
                 textView_BT_State.text =
-                    resources.getString(R.string.is_connecting) + scanResult?.name + "  " + scanResult?.address
+                    resources.getString(R.string.is_connecting) + scanResult?.getName() + "  " + scanResult?.getAddress()
             }
             else -> {}
         }
@@ -169,7 +169,7 @@ class BleListActivity : AppCompatActivity(), View.OnClickListener {
             data.add(key)
         }
         bleAdapter.notifyDataSetChanged()
-        Log.e("设备", "刷新设备")
+        AppLog.d("BleList", "refreshDevices count=${data.size}")
     }
 
     override fun onDestroy() {
