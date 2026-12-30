@@ -5,9 +5,9 @@ Hướng dẫn cho AI agent làm việc trong repo này. Đọc trước khi s�
 ## Tổng quan
 
 - Ứng dụng Android điều khiển khóa xe qua BLE — package `vn.io.tannhatcms.smartkey`.
-- Ngôn ngữ: Kotlin (code chính trong `app/src/main/kotlin/vn/io/tannhatcms/smartkey/`), Java (thư viện vendored `app/src/main/java/com/...`).
-- Module: `:app` (app chính) và `:bluetooth-library` (BLE client/serial, AIDL trong `bluetooth-library/src/main/aidl`).
-- Build: Gradle wrapper 8.0, AGP 8.1.4, Kotlin 1.9.24, `compileSdk 34`, `minSdk 21`, `targetSdk 35`.
+- Ngôn ngữ: 100% Kotlin — app `app/src/main/kotlin/vn/io/tannhatcms/smartkey/`, thư viện `bluetooth-library/src/main/java/com/inuker/bluetooth/library/` (Kotlin đặt trong thư mục `java/` cho khớp nguồn vendored; có AIDL trong `src/main/aidl`).
+- Module: `:app` (app chính) và `:bluetooth-library` (BLE client/serial).
+- Build: Gradle wrapper 8.11.1, AGP 8.9.1, Kotlin 2.2.20, `compileSdk 36`, `minSdk 24`, `targetSdk 35`.
 - Java toolchain: JDK 17.
 
 ## Lệnh thường dùng
@@ -49,7 +49,7 @@ Trên Windows (Git Bash) dùng `./gradlew`; PowerShell/cmd dùng `gradlew.bat`.
 
 ## Quy tắc code
 
-- Code app mới đặt trong `app/src/main/kotlin/vn/io/tannhatcms/smartkey/<feature>/` (`ble`, `log`, `ui/<màn hình>`, `widget`). Không thêm file Java mới vào `app/src/main/java/com/...`.
+- Code app mới đặt trong `app/src/main/kotlin/vn/io/tannhatcms/smartkey/<feature>/` (`ble`, `log`, `ui/<màn hình>`, `widget`); module `bluetooth-library` dùng `bluetooth-library/src/main/java/com/inuker/bluetooth/library/`.
 - Tên file Kotlin/Java `UpperCamelCase` = tên class; hậu tố vai trò (`Activity`, `Fragment`, `Dialog`, `Service`, `Receiver`, `Adapter`, `Util`, `Store`); prefix domain khi có ≥2 file (`Ble*`, `Pwd*`).
 - Layout đặt theo class dùng nó (`pwd_dialog.xml` ↔ `PwdDialog.kt`, `fragment_home.xml` ↔ `HomeFragment.kt`); id view `snake_case` có prefix loại (`tv_`, `btn_`, `iv_`, `rv_`, `et_`); resource file `snake_case` lowercase.
 - Không rename file legacy khi đang sửa tính năng khác (giữ diff gọn).
