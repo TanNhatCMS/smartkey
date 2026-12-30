@@ -93,6 +93,7 @@ dependencies {
     implementation 'androidx.navigation:navigation-fragment:2.10.2'
     implementation 'androidx.navigation:navigation-ui:2.10.2'
     implementation 'androidx.biometric:biometric:1.4.0'
+    implementation 'androidx.core:core-google-shortcuts:1.1.0'
     // MediaStyle cho hàng nút thao tác trong khay thông báo (chưa có bản thay thế ngoài media3 + MediaSession)
     implementation 'androidx.media:media:1.8.0'
     implementation 'org.greenrobot:eventbus:3.3.1'
