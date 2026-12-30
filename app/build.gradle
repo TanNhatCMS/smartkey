@@ -58,6 +58,11 @@ android {
         buildConfig true
     }
 
+    lint {
+        // Bản dịch hiện chỉ có một phần (vi/ar/zh/es/... không đủ hết string) — không chặn build.
+        disable 'MissingTranslation'
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8

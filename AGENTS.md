@@ -56,6 +56,9 @@ Trên Windows (Git Bash) dùng `./gradlew`; PowerShell/cmd dùng `gradlew.bat`.
 - Tên file Kotlin/Java `UpperCamelCase` = tên class; hậu tố vai trò (`Activity`, `Fragment`, `Dialog`, `Service`, `Receiver`, `Adapter`, `Util`, `Store`); prefix domain khi có ≥2 file (`Ble*`, `Pwd*`).
 - Layout đặt theo class dùng nó (`pwd_dialog.xml` ↔ `PwdDialog.kt`, `fragment_home.xml` ↔ `HomeFragment.kt`); id view `snake_case` có prefix loại (`tv_`, `btn_`, `iv_`, `rv_`, `et_`); resource file `snake_case` lowercase.
 - Không rename file legacy khi đang sửa tính năng khác (giữ diff gọn).
+- Không copy tài nguyên của thư viện (`abc_*`, `mtrl_*`, `design_*`, `material_*`, style/theme Material/AppCompat) vào `app/src/main/res`: chúng đè bản của AAR, gây crash inflate dialog (`materialAlertDialogButtonSpacerVisibility` không resolve) hoặc lỗi lint `ResourceCycle`/`MissingTranslation`. Thư mục `values-<locale>` và `plurals.xml` chỉ chứa string của thư viện đã bị xoá; bản dịch app giữ ở `values-vi`, `values-ar`, `values-es`, `values-in`, `values-pl`, `values-ru`, `values-zh*`.
+- `app/build.gradle` tắt lint `MissingTranslation` vì bản dịch chỉ phủ một phần chuỗi.
+- Quyền runtime: dùng `ContextCompat.checkSelfPermission` + `ActivityCompat.requestPermissions` (không dùng AndPermission — đã gỡ vì broadcast cũ gây `SecurityException` trên Android 14+).
 - Line ending: LF toàn repo (`.gitattributes`); `gradlew.bat` CRLF.
 - Không đặt `android:extractNativeLibs` trong `AndroidManifest.xml` — AGP 9 fail ở bước `package*`; muốn giữ hành vi cũ thì dùng `packaging { jniLibs { useLegacyPackaging = true } }`.
 
