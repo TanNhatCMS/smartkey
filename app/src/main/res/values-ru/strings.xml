@@ -15,7 +15,6 @@
     <string name="button_confirm">Конечно</string>
     <string name="chang_pwd_tip">Пожалуйста, своевременно измените первоначальный пароль</string>
     <string name="device_no_connect">Устройство не подключено</string>
-    <string name="icon_content_description">Значок диалогового окна</string>
     <string name="is_connecting">подключение:</string>
     <string name="logo_change">Настройки логотипа бренда</string>
     <string name="logo_change2">Нажмите, чтобы установить логотип бренда (поддержка китайского языка)</string>
@@ -29,7 +28,6 @@
     <string name="name_modify_s_tips">Успешно, возможно, потребуется перезапустить, чтобы изменения вступили в силу.</string>
     <string name="no_chinese">"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ`¬!£$%^*()~=#{}[];':,./?/*-_+&lt;&gt;@&amp;"</string>
     <string name="opt_sound">Подсказка операции</string>
-    <string name="password_toggle_content_description">Показать пароль</string>
     <string name="pw_modify_s_tips">Пароль успешно изменен</string>
     <string name="pw_tips">Пожалуйста, введите 6-значный пароль</string>
     <string name="pwd_change">Измени пароль</string>

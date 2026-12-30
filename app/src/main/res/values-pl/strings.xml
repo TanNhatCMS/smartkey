@@ -15,7 +15,6 @@
     <string name="button_confirm">Pewnie</string>
     <string name="chang_pwd_tip">Zmień początkowe hasło w odpowiednim czasie</string>
     <string name="device_no_connect">Urządzenie niepodłączone</string>
-    <string name="icon_content_description">Ikona okna</string>
     <string name="is_connecting">złączony:</string>
     <string name="logo_change">Ustawienia logo marki</string>
     <string name="logo_change2">Kliknij, aby ustawić logo marki (obsługa chińskiego)</string>
@@ -29,7 +28,6 @@
     <string name="name_modify_s_tips">Sukces, może być konieczne ponowne uruchomienie, aby odniosło skutek</string>
     <string name="no_chinese">"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ`¬!£$%^*()~=#{}[];':,./?/*-_+&lt;&gt;@&amp;"</string>
     <string name="opt_sound">Monit operacji</string>
-    <string name="password_toggle_content_description">Pokaż hasło</string>
     <string name="pw_modify_s_tips">Hasło zostało pomyślnie zmodyfikowane</string>
     <string name="pw_tips">Wprowadź 6-cyfrowe hasło</string>
     <string name="pwd_change">Zmień hasło</string>

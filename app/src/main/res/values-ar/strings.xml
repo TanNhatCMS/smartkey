@@ -15,7 +15,6 @@
     <string name="button_confirm">تأكيد</string>
     <string name="chang_pwd_tip">يرجى تغيير كلمة المرور الافتراضية في الوقت المناسب</string>
     <string name="device_no_connect">الجهاز غير متصل</string>
-    <string name="icon_content_description">رمز مربع الحوار</string>
     <string name="is_connecting">جارٍ الاتصال:</string>
     <string name="logo_change">إعدادات شعار العلامة</string>
     <string name="logo_change2">اضغط لتعيين شعار العلامة التجارية (يدعم الصينية)</string>
@@ -29,7 +28,6 @@
     <string name="name_modify_s_tips">تم بنجاح، قد يحتاج الأمر إلى إعادة التشغيل ليصبح فعالاً</string>
     <string name="no_chinese">"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ`¬!£$%^*()~=#{}[];':,./?/*-_+&lt;&gt;@&amp;"</string>
     <string name="opt_sound">تنبيه التشغيل</string>
-    <string name="password_toggle_content_description">عرض كلمة المرور</string>
     <string name="pw_modify_s_tips">تم تعديل كلمة المرور بنجاح</string>
     <string name="pw_tips">يرجى إدخال كلمة مرور مكونة من 6 أرقام</string>
     <string name="pwd_change">تغيير كلمة المرور</string>

@@ -15,7 +15,6 @@
     <string name="button_confirm">Seguro</string>
     <string name="chang_pwd_tip">Por favor cambie la contraseña inicial a tiempo</string>
     <string name="device_no_connect">Dispositivo no conectado</string>
-    <string name="icon_content_description">Icono del cuadro de diálogo</string>
     <string name="is_connecting">conectando:</string>
     <string name="logo_change">Configuración del logotipo de la marca</string>
     <string name="logo_change2">Haga clic para configurar el logotipo de la marca (compatible con chino)</string>
@@ -29,7 +28,6 @@
     <string name="name_modify_s_tips">Éxito, es posible que deba reiniciarse para que surta efecto</string>
     <string name="no_chinese">"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ`¬!£$%^*()~=#{}[];':,./?/*-_+&lt;&gt;@&amp;"</string>
     <string name="opt_sound">Aviso de operación</string>
-    <string name="password_toggle_content_description">Mostrar contraseña</string>
     <string name="pw_modify_s_tips">Contraseña modificada con éxito</string>
     <string name="pw_tips">Por favor ingrese una contraseña de 6 dígitos</string>
     <string name="pwd_change">cambiar la contraseña</string>

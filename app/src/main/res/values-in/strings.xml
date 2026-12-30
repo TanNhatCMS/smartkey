@@ -15,7 +15,6 @@
     <string name="button_confirm">Tentu</string>
     <string name="chang_pwd_tip">Harap ubah kata sandi awal tepat waktu</string>
     <string name="device_no_connect">Perangkat tidak terhubung</string>
-    <string name="icon_content_description">Ikon Dialog</string>
     <string name="is_connecting">menghubungkan:</string>
     <string name="logo_change">Pengaturan Logo Merek</string>
     <string name="logo_change2">Klik untuk mengatur logo merek (mendukung Bahasa Mandarin)</string>
@@ -29,7 +28,6 @@
     <string name="name_modify_s_tips">Berhasil, mungkin perlu dimulai ulang agar berlaku</string>
     <string name="no_chinese">"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ`¬!£$%^*()~=#{}[];':,./?/*-_+&lt;&gt;@&amp;"</string>
     <string name="opt_sound">Perintah operasi</string>
-    <string name="password_toggle_content_description">Tampilkan sandi</string>
     <string name="pw_modify_s_tips">Kata sandi berhasil diubah</string>
     <string name="pw_tips">Silakan masukkan kata sandi 6 digit</string>
     <string name="pwd_change">ganti kata sandi</string>

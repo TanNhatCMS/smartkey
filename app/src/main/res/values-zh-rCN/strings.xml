@@ -15,7 +15,6 @@
     <string name="button_confirm">确定</string>
     <string name="chang_pwd_tip">请及时更改初始密码</string>
     <string name="device_no_connect">设备未连接</string>
-    <string name="icon_content_description">对话框图标</string>
     <string name="is_connecting">正在连接:</string>
     <string name="logo_change">品牌Logo设置</string>
     <string name="logo_change2">点击设置品牌Logo(支持中文)</string>
@@ -29,7 +28,6 @@
     <string name="name_modify_s_tips">设备名修改成功,可能需要重启后生效</string>
     <string name="no_chinese">"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ`¬!£$%^*()~=#{}[];':,./?/*-_+&lt;&gt;@&amp;"</string>
     <string name="opt_sound">操作提示音</string>
-    <string name="password_toggle_content_description">显示密码</string>
     <string name="pw_modify_s_tips">密码修改成功</string>
     <string name="pw_tips">请输入6位数字密码</string>
     <string name="pwd_change">修改密码</string>

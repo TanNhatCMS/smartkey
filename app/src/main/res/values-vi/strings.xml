@@ -1,7 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="icon_content_description">Biểu tượng hộp thoại</string>
-    <string name="password_toggle_content_description">Hiển thị mật khẩu</string>
     <string name="appInfo">Thông tin phiên bản ứng dụng</string>
     <string name="app_bind">Ứng dụng có thiết bị đã kết nối:</string>
     <string name="app_bind_tip2">Vui lòng nhấn vào số thứ tự thiết bị Bluetooth bên dưới để ghép đôi!</string>
