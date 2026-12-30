@@ -227,8 +227,17 @@ class AppService : Service() {
         R.drawable.ic_notif_bike
     }
 
-    private fun currentNotifSignature(): String =
-        "${notificationText()}|${notificationSmallIconRes()}"
+    private fun bikeImageMode(): String =
+        getSharedPreferences("save", 0).getString("bikeImage", "default") ?: "default"
+
+    private fun currentNotifSignature(): String {
+        val mode = bikeImageMode()
+        val customStamp = if (mode == "custom") {
+            val f = getFileStreamPath("bike_custom.jpg")
+            if (f.exists()) f.lastModified() else 0L
+        } else 0L
+        return "${notificationText()}|${notificationSmallIconRes()}|$mode|$customStamp"
+    }
 
     @Suppress("DEPRECATION")
     private fun buildNotification(): Notification {
@@ -241,6 +250,7 @@ class AppService : Service() {
         // YouTube-Music-style: 3 icon-only control buttons via MediaStyle.
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(smallIconRes)
+            .setLargeIcon(bikeIconBitmap())
             .setContentTitle(getString(R.string.notif_title))
             .setContentText(text)
             .setWhen(serviceStartTimeMs)
@@ -272,8 +282,15 @@ class AppService : Service() {
         return builder.build()
     }
 
-    private fun bikeIconBitmap(): android.graphics.Bitmap =
-        android.graphics.BitmapFactory.decodeResource(resources, bikeIconRes())
+    private fun bikeIconBitmap(): android.graphics.Bitmap {
+        if (bikeImageMode() == "custom") {
+            val f = getFileStreamPath("bike_custom.jpg")
+            if (f.exists()) {
+                android.graphics.BitmapFactory.decodeFile(f.absolutePath)?.let { return it }
+            }
+        }
+        return android.graphics.BitmapFactory.decodeResource(resources, bikeIconRes())
+    }
 
     private fun bikeIconRes(): Int =
         if (AppSetting.getInstance().isBikeWave()) R.drawable.ic_wave_launcher

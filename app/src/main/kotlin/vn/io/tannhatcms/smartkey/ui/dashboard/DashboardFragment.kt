@@ -51,6 +51,8 @@ class DashboardFragment : Fragment() {
                         requireContext().getSharedPreferences("save", 0)
                             .edit().putString("bikeImage", "custom").apply()
                         refreshBikePreview()
+                        setLauncherIcon(false)
+                        syncBikeIconEverywhere()
                     } else {
                         Toast.makeText(context, R.string.bike_opt_gallery, Toast.LENGTH_SHORT).show()
                     }
