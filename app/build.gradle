@@ -72,11 +72,11 @@ dependencies {
     implementation 'androidx.appcompat:appcompat:1.8.0'
     implementation 'com.google.android.material:material:1.12.0'
     implementation 'androidx.constraintlayout:constraintlayout:2.2.2'
-    implementation 'androidx.recyclerview:recyclerview:1.3.2'
-    implementation 'androidx.navigation:navigation-fragment:2.8.5'
-    implementation 'androidx.navigation:navigation-ui:2.8.5'
+    implementation 'androidx.recyclerview:recyclerview:1.4.0'
+    implementation 'androidx.navigation:navigation-fragment:2.10.2'
+    implementation 'androidx.navigation:navigation-ui:2.10.2'
     implementation 'androidx.biometric:biometric:1.4.0'
-    implementation 'androidx.media:media:1.7.0'
+    implementation 'androidx.media:media:1.8.0'
     implementation 'org.greenrobot:eventbus:3.3.1'
     implementation 'org.jetbrains:annotations:24.1.0'
     implementation 'com.yanzhenjie:permission:2.0.3'
@@ -85,7 +85,7 @@ dependencies {
     implementation project(':bluetooth-library')
     androidTestImplementation 'androidx.test.ext:junit:1.1.5'
     androidTestImplementation 'androidx.test.espresso:espresso-core:3.5.1'
-    androidTestImplementation 'androidx.test:runner:1.5.2'
-    androidTestImplementation 'androidx.test:rules:1.5.0'
+    androidTestImplementation 'androidx.test:runner:1.7.0'
+    androidTestImplementation 'androidx.test:rules:1.7.0'
     // com.bigkoo AlertView removed — dialogs use MaterialAlertDialogBuilder.
 }
