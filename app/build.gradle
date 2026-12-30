@@ -14,13 +14,13 @@ if (keystorePropsFile.exists()) {
 }
 
 android {
-    namespace 'vn.io.tannhatcms.smartkey'
-    compileSdk 37
+    namespace = 'vn.io.tannhatcms.smartkey'
+    compileSdk = 37
 
     defaultConfig {
         applicationId 'vn.io.tannhatcms.smartkey'
-        minSdk 24
-        targetSdk 35
+        minSdk = 24
+        targetSdk = 35
         versionCode versionProps['versionCode'].toInteger()
         versionName versionProps['versionName']
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
@@ -54,8 +54,8 @@ android {
     }
 
     buildFeatures {
-        viewBinding true
-        buildConfig true
+        viewBinding = true
+        buildConfig = true
     }
 
     lint {

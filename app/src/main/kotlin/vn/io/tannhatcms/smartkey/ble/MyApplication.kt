@@ -184,6 +184,7 @@ class MyApplication : Application() {
                 value[2] == (-1).toByte() && value[3] == (-1).toByte() && value[4] == (-1).toByte() &&
                 value[5] == (-1).toByte() && value[6] == (-1).toByte() && value[7] == (-1).toByte()
             ) {
+                BleLogStore.add("RX", value, BleLogStore.describe(value, "RX"))
                 getPwd()
             }
             if (value[0] != (-80).toByte() || value[1] != 4.toByte()) {
@@ -195,20 +196,23 @@ class MyApplication : Application() {
                         hasBattery = true
                         batteryV = "$batteryInt1.$batteryInt2"
                         AppLog.i("BLE", "battery rx ok")
+                        BleLogStore.add("RX", value, BleLogStore.describe(value, "RX"))
                         EventBus.getDefault().post(MessageEvent(EventType.BT_BATTERY_GET, null))
                     }
                     return
                 }
                 val decode = BleAesUtils.decryptAES(value) ?: return
-                BleLogStore.add("RX", decode, BleLogStore.describe(decode))
+                val desc = BleLogStore.describe(decode, "RX")
+                BleLogStore.add("RX", decode, desc)
                 AppLog.d(
                     "BLE",
                     "rx ${decode.joinToString(" ") { String.format("%02X", it.toInt() and 0xFF) }}" +
-                        " (${BleLogStore.describe(decode)})"
+                        " ($desc)"
                 )
                 dealDeviceMessage(decode)
                 return
             }
+            BleLogStore.add("RX", value, BleLogStore.describe(value, "RX"))
             BleAesUtils.setNewKeyBytes(value[2], value[3], value[4], value[5])
             if ((value[2].toInt() and 0xFF) == 0 && (value[3].toInt() and 0xFF) == 1 &&
                 (value[4].toInt() and 0xFF) == 226 && (value[5].toInt() and 0xFF) == 64
@@ -491,6 +495,7 @@ class MyApplication : Application() {
         AppLog.d("BLE", "getDeviceState")
         val ctrData = ByteArray(16)
         ctrData[0] = (-90).toByte()
+        BleLogStore.add("TX", ctrData, BleLogStore.describe(ctrData, "TX"))
         val enData = BleAesUtils.encryptAES(ctrData)
         bluetoothClient!!.write(
             AppSetting.getInstance().bindMac,
@@ -508,6 +513,7 @@ class MyApplication : Application() {
     fun getPwd() {
         AppLog.d("BLE", "getPwd")
         val ctrData = byteArrayOf((-80).toByte(), 0, 0)
+        BleLogStore.add("TX", ctrData, BleLogStore.describe(ctrData, "TX"))
         bluetoothClient!!.write(
             AppSetting.getInstance().bindMac,
             UUID.fromString("0000FFE0-0000-1000-8000-00805f9b34fb"),
@@ -546,12 +552,13 @@ class MyApplication : Application() {
         for (i in values.indices) {
             ctrData[i] = values[i]
         }
-        BleLogStore.add("TX", values, BleLogStore.describe(values))
+        val txDesc = BleLogStore.describe(values, "TX")
+        BleLogStore.add("TX", values, txDesc)
         val enData = BleAesUtils.encryptAES(ctrData)
         AppLog.d(
             "BLE",
             "tx ${ctrData.joinToString(" ") { String.format("%02X", it.toInt() and 0xFF) }}" +
-                " (${BleLogStore.describe(values)})"
+                " ($txDesc)"
         )
         if (enList.isEmpty()) {
             enData?.let { enList.add(it) }

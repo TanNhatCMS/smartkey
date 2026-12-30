@@ -10,8 +10,8 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven { url 'https://maven.aliyun.com/repository/jcenter' }  // JCenter artifacts (read-only mirror)
-        maven { url 'https://jitpack.io' }
+        maven { url = 'https://maven.aliyun.com/repository/jcenter' }  // JCenter artifacts (read-only mirror)
+        maven { url = 'https://jitpack.io' }
     }
 }
 rootProject.name = 'smartkey'

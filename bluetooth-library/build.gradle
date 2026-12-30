@@ -9,11 +9,11 @@ plugins {
 // SecurityException on Android 14+ at targetSdk 34+. The patch lives in
 // BluetoothUtils#registerGlobalReceiver.
 android {
-    namespace 'com.inuker.bluetooth.library'
-    compileSdk 37
+    namespace = 'com.inuker.bluetooth.library'
+    compileSdk = 37
 
     defaultConfig {
-        minSdk 24
+        minSdk = 24
     }
 
     compileOptions {
