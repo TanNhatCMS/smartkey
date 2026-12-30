@@ -43,6 +43,12 @@ jobs:
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
+            # Mở khóa màn hình, giữ sáng và ẩn dialog lỗi hệ thống để Activity test
+            # luôn nhận được window focus (tránh RootViewWithoutFocusException).
+            adb shell svc power stayon true || true
+            adb shell wm dismiss-keyguard || true
+            adb shell input keyevent 82 || true
+            adb shell settings put global hide_error_dialogs 1 || true
             # Bật Bluetooth: MainActivity sẽ hiện dialog "Vui lòng bật Bluetooth"
             # khi BT tắt -> chiếm window focus làm Espresso fail.
             adb shell cmd bluetooth_manager enable || adb shell svc bluetooth enable || true
