@@ -7,7 +7,7 @@ Hướng dẫn cho AI agent làm việc trong repo này. Đọc trước khi s�
 - Ứng dụng Android điều khiển khóa xe qua BLE — package `vn.io.tannhatcms.smartkey`.
 - Ngôn ngữ: 100% Kotlin — app `app/src/main/kotlin/vn/io/tannhatcms/smartkey/`, thư viện `bluetooth-library/src/main/java/com/inuker/bluetooth/library/` (Kotlin đặt trong thư mục `java/` cho khớp nguồn vendored; có AIDL trong `src/main/aidl`).
 - Module: `:app` (app chính) và `:bluetooth-library` (BLE client/serial).
-- Build: Gradle wrapper 9.6.1, AGP 9.5.3, `compileSdk 37`, `minSdk 24`, `targetSdk 35`.
+- Build: Gradle wrapper 9.9.4, AGP 9.5.3, `compileSdk 37`, `minSdk 24`, `targetSdk 35`.
 - Kotlin: dùng built-in Kotlin của AGP 9 — không khai báo `org.jetbrains.kotlin.android` ở root lẫn module, KGP do AGP cấp (2.2.10); `jvmTarget` lấy theo `compileOptions.targetCompatibility`, không dùng `kotlinOptions`.
 - Java toolchain: JDK 17 (AGP 9 yêu cầu tối thiểu JDK 17).
 
