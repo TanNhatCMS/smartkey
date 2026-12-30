@@ -3,8 +3,9 @@ name: APK build
 # Build APK Android — release ký bằng keystore lấy từ repo private TanNhatCMS/android-keystores
 # (cần secret KEYSTORE_REPO_TOKEN, PAT quyền Contents:Read trên repo đó).
 # Chạy tay (Run workflow) hoặc AI gọi `gh workflow run apk.yml` — không tự chạy theo push.
-# Mỗi lần chạy: build APK → bump version trong version.properties → commit, tag, GitHub Release.
-# Lưu ý: bump chạy sau build nên APK đính kèm mang version CŨ, tag/release là version MỚI.
+# Mỗi lần chạy: bump version trong version.properties → build APK → commit, tag, GitHub Release.
+# Bump chạy TRƯỚC build nên APK đính kèm mang đúng version của tag — OTA (so tag với
+# BuildConfig.VERSION_NAME) cài xong là hết hỏi cập nhật.
 on:
   workflow_dispatch:
     inputs:
@@ -46,26 +47,31 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      - name: Build APK
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug assembleRelease --no-daemon
-
-      - name: Bump version (sau khi build xong)
+      # Bump TRƯỚC khi build: APK sinh ra mang đúng version của tag/release.
+      - name: Bump version (trước khi build)
         env:
           NEW_VERSION: ${{ inputs.version }}
         run: |
           python3 - <<'PY'
-          import os, pathlib, re
+          import os, pathlib, re, sys
           p = pathlib.Path('version.properties')
           s = p.read_text(encoding='utf-8')
           old = re.search(r'versionName=(.+)', s).group(1).strip()
           new = os.environ['NEW_VERSION'].strip() or re.sub(r'\d+$', lambda m: str(int(m.group()) + 1), old)
+          new = new.lstrip('vV')
+          if not re.fullmatch(r'\d+\.\d+\.\d+', new):
+              sys.exit(f'versionName must be semver without "v" prefix: got "{new}"')
           code = int(re.search(r'versionCode=(\d+)', s).group(1)) + 1
           s = re.sub(r'versionCode=\d+', f'versionCode={code}', s)
           s = re.sub(r'versionName=.+', f'versionName={new}', s)
           p.write_text(s, encoding='utf-8')
+          print(f'bumped {old} -> {new}, versionCode {code}')
           PY
+
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug assembleRelease --no-daemon
 
       - name: Tải artifact APK
         uses: actions/upload-artifact@v7
