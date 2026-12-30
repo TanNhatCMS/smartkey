@@ -91,7 +91,14 @@ jobs:
           git add version.properties
           git commit -m "Phát hành $VERSION: bump version [skip ci]"
           git push origin HEAD:main
-          gh release create "$VERSION" app/build/outputs/apk/release/*.apk \
-            --target "$GITHUB_SHA" \
-            --title "Smart Key $VERSION" \
-            --notes "APK release Smart Key $VERSION (đã ký, build từ version trước khi bump)."
+          # Tag trên commit vừa bump (không phải GITHUB_SHA cũ) để source của release
+          # khớp với version của APK đính kèm.
+          TARGET_SHA=$(git rev-parse HEAD)
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            echo "Release $VERSION đã tồn tại — bỏ qua tạo mới."
+          else
+            gh release create "$VERSION" app/build/outputs/apk/release/*.apk \
+              --target "$TARGET_SHA" \
+              --title "Smart Key $VERSION" \
+              --notes "APK release Smart Key $VERSION (đã ký, đúng version $VERSION)."
+          fi
