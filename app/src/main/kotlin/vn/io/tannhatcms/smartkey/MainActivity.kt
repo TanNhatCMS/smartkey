@@ -2,10 +2,10 @@ package vn.io.tannhatcms.smartkey
 
 import android.Manifest
 import android.app.AlertDialog
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
-import android.content.res.Resources
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -212,18 +212,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Vô hiệu hoá fontScale của hệ thống (app tự scale chữ). updateConfiguration đã
-     * deprecated và không có bản thay thế nào sửa trực tiếp Resources đang dùng,
-     * nên giữ nguyên cách này cho tới khi chuyển sang createConfigurationContext.
+     * Vô hiệu hoá fontScale của hệ thống (app tự scale chữ). Dùng
+     * applyOverrideConfiguration (không deprecated) thay cho Resources.updateConfiguration;
+     * phải gọi trước super.attachBaseContext().
      */
-    @Suppress("DEPRECATION")
-    override fun getResources(): Resources {
-        val resources = super.getResources()
-        if (resources != null && resources.configuration.fontScale != 1.0f) {
-            val configuration = resources.configuration
+    override fun attachBaseContext(newBase: Context) {
+        val configuration = Configuration(newBase.resources.configuration)
+        if (configuration.fontScale != 1.0f) {
             configuration.fontScale = 1.0f
-            resources.updateConfiguration(configuration, resources.displayMetrics)
+            applyOverrideConfiguration(configuration)
         }
-        return resources
+        super.attachBaseContext(newBase)
     }
 }
