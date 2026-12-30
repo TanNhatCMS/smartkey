@@ -1,5 +1,6 @@
 package vn.io.tannhatcms.smartkey
 
+import android.Manifest
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -11,6 +12,7 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.navigation.Navigation
 import androidx.navigation.ui.AppBarConfiguration
 import androidx.navigation.ui.NavigationUI
@@ -22,8 +24,6 @@ import vn.io.tannhatcms.smartkey.ble.EventType
 import vn.io.tannhatcms.smartkey.ble.MyApplication
 import vn.io.tannhatcms.smartkey.log.AppLog
 import vn.io.tannhatcms.smartkey.ui.dashboard.PwdErrorDialog
-import com.yanzhenjie.permission.AndPermission
-import com.yanzhenjie.permission.runtime.Permission
 import org.greenrobot.eventbus.EventBus
 import org.greenrobot.eventbus.Subscribe
 import org.greenrobot.eventbus.ThreadMode
@@ -85,7 +85,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onRestart() {
         super.onRestart()
-        if (AndPermission.hasPermissions(this, Permission.ACCESS_FINE_LOCATION)) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
             AppLog.i("MainActivity", "location permission granted")
         } else {
             MaterialAlertDialogBuilder(this)
@@ -103,7 +103,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         MyApplication.getInstance().checkBluetooth()
         blePermissionHelper = BlePermissionHelper(this)
-        if (AndPermission.hasPermissions(this, Permission.ACCESS_FINE_LOCATION)) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
             AppLog.i("MainActivity", "location permission granted")
         } else {
             MaterialAlertDialogBuilder(this)

@@ -79,7 +79,6 @@ dependencies {
     implementation 'androidx.media:media:1.8.0'
     implementation 'org.greenrobot:eventbus:3.3.1'
     implementation 'org.jetbrains:annotations:24.1.0'
-    implementation 'com.yanzhenjie:permission:2.0.3'
     // BluetoothKit (inuker) vendored from GitHub tag 1.4.2 as a local module so
     // BroadcastReceiver registration can carry RECEIVER_EXPORTED on Android 14+.
     implementation project(':bluetooth-library')

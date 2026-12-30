@@ -1,5 +1,6 @@
 package vn.io.tannhatcms.smartkey
 
+import android.Manifest
 import android.app.Activity
 import android.bluetooth.BluetoothAdapter
 import android.content.Context
@@ -8,7 +9,6 @@ import android.location.LocationManager
 import android.os.Build
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import com.yanzhenjie.permission.runtime.Permission
 import vn.io.tannhatcms.smartkey.log.AppLog
 
 class BlePermissionHelper {
@@ -17,7 +17,7 @@ class BlePermissionHelper {
     private val locationManager: LocationManager
     private var mActivity: Activity?
     private val mContext: Context
-    private val gpsPermissions = arrayOf(Permission.ACCESS_COARSE_LOCATION, Permission.ACCESS_FINE_LOCATION)
+    private val gpsPermissions = arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
     private val blPermissions = arrayOf("android.permission.BLUETOOTH_SCAN", "android.permission.BLUETOOTH_CONNECT")
     private val bluetoothAdapter = BluetoothAdapter.getDefaultAdapter()
 
@@ -103,8 +103,8 @@ class BlePermissionHelper {
         get() = locationManager.isProviderEnabled("gps") || locationManager.isProviderEnabled("network")
 
     val isLocationPermission: Boolean
-        get() = ContextCompat.checkSelfPermission(mContext, Permission.ACCESS_COARSE_LOCATION) == 0 ||
-                ContextCompat.checkSelfPermission(mContext, Permission.ACCESS_FINE_LOCATION) == 0
+        get() = ContextCompat.checkSelfPermission(mContext, Manifest.permission.ACCESS_COARSE_LOCATION) == 0 ||
+                ContextCompat.checkSelfPermission(mContext, Manifest.permission.ACCESS_FINE_LOCATION) == 0
 
     val isBlPermission: Boolean
         get() {

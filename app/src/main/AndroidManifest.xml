@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <permission-group android:name="vn.io.tannhatcms.smartkey.andpermission"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.BLUETOOTH"/>
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN"/>
@@ -26,11 +25,6 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
-    <permission
-        android:name="vn.io.tannhatcms.smartkey.andpermission.bridge"
-        android:protectionLevel="signature"
-        android:permissionGroup="vn.io.tannhatcms.smartkey.andpermission"/>
-    <uses-permission android:name="vn.io.tannhatcms.smartkey.andpermission.bridge"/>
     <uses-feature
         android:name="android.hardware.bluetooth_le"
         android:required="true"/>
@@ -42,8 +36,7 @@
         android:persistent="true"
         android:allowBackup="true"
         android:supportsRtl="true"
-        android:extractNativeLibs="true"
-        android:appComponentFactory="androidx.core.app.CoreComponentFactory">
+        android:extractNativeLibs="true">
         <activity
             android:name="vn.io.tannhatcms.smartkey.ui.debug.DebugActivity"
             android:exported="false"/>
@@ -137,31 +130,6 @@
         <activity android:name="vn.io.tannhatcms.smartkey.ui.debug.BleLogActivity"/>
         <activity android:name="vn.io.tannhatcms.smartkey.ui.debug.AppLogActivity"/>
 
-        <service
-            android:name="com.yanzhenjie.permission.bridge.BridgeService"
-            android:permission="vn.io.tannhatcms.smartkey.andpermission.bridge"
-            android:exported="false"
-            android:process=":permission">
-            <intent-filter>
-                <action android:name="vn.io.tannhatcms.smartkey.andpermission.bridge"/>
-            </intent-filter>
-        </service>
-        <activity
-            android:theme="@style/Permission.Theme.Activity.Transparent"
-            android:name="com.yanzhenjie.permission.bridge.BridgeActivity"
-            android:permission="vn.io.tannhatcms.smartkey.andpermission.bridge"
-            android:exported="false"
-            android:process=":permission"
-            android:configChanges="orientation"/>
-        <provider
-            android:name="com.yanzhenjie.permission.FileProvider"
-            android:exported="false"
-            android:authorities="vn.io.tannhatcms.smartkey.file.path.share"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/permission_file_paths"/>
-        </provider>
         <!-- OTA: exposes the downloaded APK in filesDir/update to the installer -->
         <provider
             android:name="androidx.core.content.FileProvider"
