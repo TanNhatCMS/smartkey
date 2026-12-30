@@ -42,7 +42,12 @@ jobs:
           profile: pixel_5
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: chmod +x gradlew && ./gradlew connectedDebugAndroidTest --no-daemon
+          script: |
+            # Bật Bluetooth: MainActivity sẽ hiện dialog "Vui lòng bật Bluetooth"
+            # khi BT tắt -> chiếm window focus làm Espresso fail.
+            adb shell cmd bluetooth_manager enable || adb shell svc bluetooth enable || true
+            sleep 2
+            chmod +x gradlew && ./gradlew connectedDebugAndroidTest --no-daemon
 
       - name: Xác nhận số lượng instrumented tests
         if: always()

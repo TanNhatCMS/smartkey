@@ -36,6 +36,13 @@ class UiTestRule : TestRule {
             hadPromptFlag = sp.contains("battOptAsked")
             previousPromptFlag = sp.getBoolean("battOptAsked", false)
             sp.edit().putBoolean("battOptAsked", true).commit()
+            // Dialog "Vui lòng bật Bluetooth" sẽ chiếm focus của cửa sổ test.
+            // bật BT qua shell (bỏ qua nếu emulator không hỗ trợ).
+            try {
+                InstrumentationRegistry.getInstrumentation().uiAutomation
+                    .executeShellCommand("cmd bluetooth_manager enable").close()
+            } catch (ignored: Exception) {
+            }
         }
 
         override fun after() {

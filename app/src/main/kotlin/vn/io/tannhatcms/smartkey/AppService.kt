@@ -170,10 +170,16 @@ class AppService : Service() {
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 getString(R.string.notif_channel_name),
-                NotificationManager.IMPORTANCE_DEFAULT
+                // IMPORTANCE_HIGH để notification nằm nhóm trên cùng của khay;
+                // tắt sound/vibration để không bật heads-up mỗi lần refresh.
+                NotificationManager.IMPORTANCE_HIGH
             )
             channel.setShowBadge(false)
+            channel.setSound(null, null)
+            channel.enableVibration(false)
+            channel.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             nm.createNotificationChannel(channel)
+            OLD_CHANNEL_IDS.forEach { nm.deleteNotificationChannel(it) }
         }
         val notif = buildNotification()
         try {
@@ -226,6 +232,11 @@ class AppService : Service() {
             .setContentText(text)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            // API 31+: hiện ngay khi startForeground, không hoãn 10s
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(
                 PendingIntent.getActivity(
                     this, 0,
@@ -322,7 +333,10 @@ class AppService : Service() {
     }
 
     companion object {
-        private const val CHANNEL_ID = "bdb_ble_service_v2"
+        private const val CHANNEL_ID = "bdb_ble_service_v3"
+
+        /** Kênh cũ (importance DEFAULT) — xoá khi nâng cấp để không trùng trong Cài đặt. */
+        private val OLD_CHANNEL_IDS = arrayOf("bdb_ble_service", "bdb_ble_service_v2")
         private const val NOTIF_ID = 1001
         private const val WALKAWAY_RSSI_THRESHOLD = -80
         private const val WALKAWAY_MISS_LIMIT = 3
