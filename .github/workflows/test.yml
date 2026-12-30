@@ -33,6 +33,46 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # Cache AVD sạch (chỉ emulator CI, chưa cài APK hay chạy test).
+      # Không cache SDK toàn bộ, thư mục project, keystore hoặc Gradle configuration cache.
+      - name: Khôi phục snapshot emulator
+        id: avd-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            ~/.android/avd/smartkey-ci-api34.avd
+            ~/.android/avd/smartkey-ci-api34.ini
+            ~/.android/adbkey
+            ~/.android/adbkey.pub
+          key: smartkey-avd-v1-${{ runner.os }}-${{ runner.arch }}-34-google_apis-x86_64-pixel_5-${{ hashFiles('.github/workflows/test.yml') }}
+
+      - name: Tạo snapshot AVD sạch khi cache miss
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_5
+          avd-name: smartkey-ci-api34
+          force-avd-creation: false
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: echo "Generated clean AVD snapshot"
+
+      # Lưu trước bước test để không lưu trạng thái/app/test data đã bị thay đổi.
+      # Hai file adbkey là khóa tạm của emulator CI, không phải khóa thiết bị thật.
+      - name: Lưu snapshot emulator sạch
+        if: steps.avd-cache.outputs.cache-hit != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            ~/.android/avd/smartkey-ci-api34.avd
+            ~/.android/avd/smartkey-ci-api34.ini
+            ~/.android/adbkey
+            ~/.android/adbkey.pub
+          key: ${{ steps.avd-cache.outputs.cache-primary-key }}
+
       - name: Chạy instrumented tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -40,6 +80,8 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_5
+          avd-name: smartkey-ci-api34
+          force-avd-creation: false
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
