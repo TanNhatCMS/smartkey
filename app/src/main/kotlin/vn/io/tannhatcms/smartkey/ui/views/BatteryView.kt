@@ -23,9 +23,9 @@ class BatteryView @JvmOverloads constructor(
     init {
         if (attrs != null) {
             val typedArray = context.obtainStyledAttributes(attrs, R.styleable.Battery)
-            mColor = typedArray.getColor(0, -1)
-            orientation = typedArray.getInt(1, 0)
-            mPower = typedArray.getInt(2, 100)
+            mColor = typedArray.getColor(R.styleable.Battery_batteryColor, -1)
+            orientation = typedArray.getInt(R.styleable.Battery_batteryOrientation, 0)
+            mPower = typedArray.getInt(R.styleable.Battery_batteryPower, 100)
             this.width = measuredWidth
             this.height = measuredHeight
             typedArray.recycle()

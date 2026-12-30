@@ -1,13 +1,17 @@
 package vn.io.tannhatcms.smartkey
 
+import android.Manifest
 import android.bluetooth.BluetoothManager
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import vn.io.tannhatcms.smartkey.R
 import com.inuker.bluetooth.library.search.SearchResult
@@ -62,6 +66,13 @@ class BleAdapter(private val mDatas: List<String>) :
                 .getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
             val bluetoothAdapter = bluetoothManager.adapter ?: return
             val mDevice = bluetoothAdapter.getRemoteDevice(deviceMac)
+            if (Build.VERSION.SDK_INT >= 31 && ContextCompat.checkSelfPermission(
+                    MyApplication.getInstance(), Manifest.permission.BLUETOOTH_CONNECT
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                AppLog.i("BleAdapter", "skip createBond: BLUETOOTH_CONNECT not granted")
+                return
+            }
             mDevice.createBond()
             MyApplication.getInstance().isShowPwdTip = false
         } catch (e: Exception) {
