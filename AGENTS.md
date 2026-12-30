@@ -5,7 +5,7 @@ Hướng dẫn cho AI agent làm việc trong repo này. Đọc trước khi s�
 ## Tổng quan
 
 - Ứng dụng Android điều khiển khóa xe qua BLE — package `vn.io.tannhatcms.smartkey`.
-- Ngôn ngữ: 100% Kotlin — app `app/src/main/kotlin/vn/io/tannhatcms/smartkey/`, thư viện `bluetooth-library/src/main/java/com/inuker/bluetooth/library/` (Kotlin đặt trong thư mục `java/` cho khớp nguồn vendored; có AIDL trong `src/main/aidl`).
+- Ngôn ngữ: 100% Kotlin — app `app/src/main/kotlin/vn/io/tannhatcms/smartkey/`, thư viện `bluetooth-library/src/main/kotlin/com/inuker/bluetooth/library/` (AIDL ở `src/main/aidl`).
 - Module: `:app` (app chính) và `:bluetooth-library` (BLE client/serial).
 - Build: Gradle wrapper 9.9.4, AGP 9.5.3, `compileSdk 37`, `minSdk 24`, `targetSdk 35`.
 - Kotlin: dùng built-in Kotlin của AGP 9 — không khai báo `org.jetbrains.kotlin.android` ở root lẫn module, KGP do AGP cấp (2.2.10); `jvmTarget` lấy theo `compileOptions.targetCompatibility`, không dùng `kotlinOptions`.
@@ -52,7 +52,7 @@ Trên Windows (Git Bash) dùng `./gradlew`; PowerShell/cmd dùng `gradlew.bat`.
 
 ## Quy tắc code
 
-- Code app mới đặt trong `app/src/main/kotlin/vn/io/tannhatcms/smartkey/<feature>/` (`ble`, `log`, `ui/<màn hình>`, `widget`); module `bluetooth-library` dùng `bluetooth-library/src/main/java/com/inuker/bluetooth/library/`.
+- Code app mới đặt trong `app/src/main/kotlin/vn/io/tannhatcms/smartkey/<feature>/` (`ble`, `log`, `ui/<màn hình>`, `widget`); module `bluetooth-library` dùng `bluetooth-library/src/main/kotlin/com/inuker/bluetooth/library/`. Không tạo thư mục `src/main/java` nữa.
 - Tên file Kotlin/Java `UpperCamelCase` = tên class; hậu tố vai trò (`Activity`, `Fragment`, `Dialog`, `Service`, `Receiver`, `Adapter`, `Util`, `Store`); prefix domain khi có ≥2 file (`Ble*`, `Pwd*`).
 - Layout đặt theo class dùng nó (`pwd_dialog.xml` ↔ `PwdDialog.kt`, `fragment_home.xml` ↔ `HomeFragment.kt`); id view `snake_case` có prefix loại (`tv_`, `btn_`, `iv_`, `rv_`, `et_`); resource file `snake_case` lowercase.
 - Không rename file legacy khi đang sửa tính năng khác (giữ diff gọn).
