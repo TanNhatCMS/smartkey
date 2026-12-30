@@ -1,5 +1,6 @@
 package com.inuker.bluetooth.library.model
 
+import com.inuker.bluetooth.library.utils.ParcelCompat
 import android.bluetooth.BluetoothGattDescriptor
 import android.os.Parcel
 import android.os.ParcelUuid
@@ -20,15 +21,16 @@ class BleGattDescriptor : Parcelable {
     private var mValue: ByteArray? = null
 
     protected constructor(`in`: Parcel) {
-        mUuid = `in`.readParcelable(ParcelUuid::class.java.classLoader)
+        mUuid = ParcelCompat.read(`in`, ParcelUuid::class.java.classLoader, ParcelUuid::class.java)
         mPermissions = `in`.readInt()
         mValue = `in`.createByteArray()
     }
 
+        @Suppress("DEPRECATION")
     constructor(descriptor: BluetoothGattDescriptor) {
         this.mUuid = ParcelUuid(descriptor.getUuid())
         this.mPermissions = descriptor.getPermissions()
-        this.mValue = descriptor.getValue()
+        this.mValue = descriptor.value
     }
 
     override fun describeContents(): Int {

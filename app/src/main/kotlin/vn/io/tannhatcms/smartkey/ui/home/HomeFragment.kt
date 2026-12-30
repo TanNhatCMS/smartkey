@@ -7,6 +7,7 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
+import android.os.Looper
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -43,7 +44,7 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
     private var engineClickCount = 0
     var shouldUpdateLokState = true
     var pressValue = 10
-    var handlerTimer = Handler()
+    var handlerTimer = Handler(Looper.getMainLooper())
     var longPressTime = 1000
     private val cacheSound = ArrayList<Int>()
     var ivLock = false
@@ -54,7 +55,7 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
     var isMotoCar = false
 
     private val counterTask = Runnable { engineClickCount = 0 }
-    private val handler = Handler()
+    private val handler = Handler(Looper.getMainLooper())
     private val runnable = Runnable {
         AppLog.d("Home", "send pressValue=$pressValue")
         val value = byteArrayOf(-91, 1, pressValue.toByte(), pressValue.toByte())

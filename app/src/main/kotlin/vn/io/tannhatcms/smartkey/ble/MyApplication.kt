@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Handler
+import android.os.Looper
 import android.widget.Toast
 import vn.io.tannhatcms.smartkey.R
 import androidx.appcompat.app.AppCompatDelegate
@@ -50,8 +51,8 @@ class MyApplication : Application() {
     var pwdDefaultWarned = false
 
     private val enList = LinkedList<ByteArray>()
-    private val handler = Handler()
-    private val handlerTimer = Handler()
+    private val handler = Handler(Looper.getMainLooper())
+    private val handlerTimer = Handler(Looper.getMainLooper())
 
     // RX path health: BLE is only "connected" for our purposes once the
     // FFE1 notification subscription actually succeeded. Without it the GATT
@@ -62,7 +63,7 @@ class MyApplication : Application() {
     private var notifyRetryCount = 0
     @Volatile
     private var connectPermWarned = false
-    private val notifyRetryHandler = Handler()
+    private val notifyRetryHandler = Handler(Looper.getMainLooper())
     private val notifyRetryRunnable = Runnable { requestNotify(AppSetting.getInstance().bindMac) }
 
     val options = BleConnectOptions.Builder()
@@ -129,10 +130,10 @@ class MyApplication : Application() {
                         }
                     }
                 )
-                Handler().postDelayed({ getDeviceState() }, 200L)
-                Handler().postDelayed({ getPwd(); getDeviceState() }, 1200L)
-                Handler().postDelayed({ getPwd() }, 2000L)
-                Handler().postDelayed({ getDeviceState() }, 3500L)
+                Handler(Looper.getMainLooper()).postDelayed({ getDeviceState() }, 200L)
+                Handler(Looper.getMainLooper()).postDelayed({ getPwd(); getDeviceState() }, 1200L)
+                Handler(Looper.getMainLooper()).postDelayed({ getPwd() }, 2000L)
+                Handler(Looper.getMainLooper()).postDelayed({ getDeviceState() }, 3500L)
             } else if (status == 32) {
                 AppLog.i("BLE", "device $mac disconnected")
                 pwdDefaultWarned = false
@@ -269,7 +270,7 @@ class MyApplication : Application() {
                     AppSetting.getInstance().bindMac,
                     UUID.fromString("0000FFE0-0000-1000-8000-00805f9b34fb"),
                     UUID.fromString("0000FFE2-0000-1000-8000-00805f9b34fb"),
-                    enList.first,
+                    enList.first(),
                     object : BleWriteResponse {
                         override fun onResponse(code: Int) {
                             if (code == 0) {

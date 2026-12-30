@@ -25,13 +25,13 @@ interface IBleConnectWorker {
 
     fun refreshDeviceCache(): Boolean
 
-    fun readCharacteristic(service: UUID, characteristic: UUID): Boolean
+    fun readCharacteristic(service: UUID, character: UUID): Boolean
 
     fun writeCharacteristic(service: UUID, character: UUID, value: ByteArray?): Boolean
 
-    fun readDescriptor(service: UUID, characteristic: UUID, descriptor: UUID): Boolean
+    fun readDescriptor(service: UUID, character: UUID, descriptor: UUID): Boolean
 
-    fun writeDescriptor(service: UUID, characteristic: UUID, descriptor: UUID, value: ByteArray?): Boolean
+    fun writeDescriptor(service: UUID, character: UUID, descriptor: UUID, value: ByteArray?): Boolean
 
     fun writeCharacteristicWithNoRsp(service: UUID, character: UUID, value: ByteArray?): Boolean
 

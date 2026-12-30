@@ -13,7 +13,7 @@ class ProxyUtils {
         @Suppress("UNCHECKED_CAST")
         fun <T> getProxy(`object`: Any, intfs: Array<out Class<*>>?, interceptor: ProxyInterceptor?, weakRef: Boolean, postUI: Boolean): T {
             return Proxy.newProxyInstance(`object`.javaClass.classLoader,
-                    intfs, ProxyInvocationHandler(`object`, interceptor, weakRef, postUI)) as T
+                    intfs ?: emptyArray(), ProxyInvocationHandler(`object`, interceptor, weakRef, postUI)) as T
         }
 
         @JvmStatic

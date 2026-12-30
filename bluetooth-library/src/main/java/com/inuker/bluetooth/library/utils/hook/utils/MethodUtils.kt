@@ -13,7 +13,7 @@ class MethodUtils {
         @JvmStatic
         fun getAccessibleMethod(cls: Class<*>?, methodName: String?, vararg parameterTypes: Class<*>?): Method? {
             try {
-                return getAccessibleMethod(cls!!.getMethod(methodName, *parameterTypes))
+                return getAccessibleMethod(cls!!.getMethod(methodName!!, *parameterTypes))
             } catch (e: NoSuchMethodException) {
                 return null
             }
@@ -48,7 +48,7 @@ class MethodUtils {
             while (parentClass != null) {
                 if (Modifier.isPublic(parentClass.modifiers)) {
                     try {
-                        return parentClass.getMethod(methodName, *parameterTypes)
+                        return parentClass.getMethod(methodName!!, *parameterTypes)
                     } catch (e: NoSuchMethodException) {
                         return null
                     }
@@ -75,7 +75,7 @@ class MethodUtils {
 
                     // Does method exist on this interface
                     try {
-                        return anInterface.getDeclaredMethod(methodName, *parameterTypes)
+                        return anInterface.getDeclaredMethod(methodName!!, *parameterTypes)
                     } catch (e: NoSuchMethodException) { // NOPMD
                         /*
                          * Swallow, if no method is found after the loop then this

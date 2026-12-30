@@ -107,6 +107,7 @@ class BluetoothUtils {
 
         @SuppressLint("MissingPermission")
         @JvmStatic
+        @Suppress("DEPRECATION")
         fun openBluetooth(): Boolean {
             val adapter = getBluetoothAdapter()
             if (adapter != null) {
@@ -117,6 +118,7 @@ class BluetoothUtils {
 
         @SuppressLint("MissingPermission")
         @JvmStatic
+        @Suppress("DEPRECATION")
         fun closeBluetooth(): Boolean {
             val adapter = getBluetoothAdapter()
             if (adapter != null) {
@@ -140,7 +142,7 @@ class BluetoothUtils {
         @JvmStatic
         fun getBluetoothAdapter(): BluetoothAdapter? {
             if (mBluetoothAdapter == null) {
-                mBluetoothAdapter = BluetoothAdapter.getDefaultAdapter()
+                mBluetoothAdapter = getBluetoothManager()?.adapter
             }
             return mBluetoothAdapter
         }

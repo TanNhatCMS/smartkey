@@ -35,11 +35,23 @@ class MainActivity : AppCompatActivity() {
     private lateinit var blePermissionHelper: BlePermissionHelper
     private var scanPermRequested = false
 
+    private var notifPermRequested = false
+
+    private val notifPermLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            notifPermRequested = false
+            // Chỉ xin quyền BLE sau khi hộp thoại thông báo đã đóng: hai request
+            // chồng nhau sẽ bị Android cancel và dễ hiểu nhầm thành "từ chối vĩnh viễn".
+            ensureScanPermissions()
+        }
+
     private val scanPermLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
             scanPermRequested = false
+            if (result.isEmpty()) return@registerForActivityResult
             val helper = BlePermissionHelper(this)
             if (result.values.all { it } && helper.hasScanPermissions) {
+                helper.onScanPermissionResult(true)
                 MyApplication.getInstance().checkBluetooth()
                 promptBluetoothIfOff()
             } else if (helper.onScanPermissionResult(false)) {
@@ -54,7 +66,8 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED
         ) {
-            requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 101)
+            notifPermRequested = true
+            notifPermLauncher.launch(arrayOf("android.permission.POST_NOTIFICATIONS"))
         }
         promptIgnoreBatteryOptimization()
         AppBarConfiguration.Builder(R.id.navigation_home, R.id.navigation_dashboard).build()
@@ -119,6 +132,7 @@ class MainActivity : AppCompatActivity() {
      */
     private fun ensureScanPermissions() {
         blePermissionHelper = BlePermissionHelper(this)
+        if (notifPermRequested) return
         if (blePermissionHelper.hasScanPermissions) {
             scanPermRequested = false
             return
@@ -197,6 +211,12 @@ class MainActivity : AppCompatActivity() {
         pwdDialog.show()
     }
 
+    /**
+     * Vô hiệu hoá fontScale của hệ thống (app tự scale chữ). updateConfiguration đã
+     * deprecated và không có bản thay thế nào sửa trực tiếp Resources đang dùng,
+     * nên giữ nguyên cách này cho tới khi chuyển sang createConfigurationContext.
+     */
+    @Suppress("DEPRECATION")
     override fun getResources(): Resources {
         val resources = super.getResources()
         if (resources != null && resources.configuration.fontScale != 1.0f) {

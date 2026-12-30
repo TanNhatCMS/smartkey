@@ -1,5 +1,6 @@
 package com.inuker.bluetooth.library.search
 
+import com.inuker.bluetooth.library.utils.ParcelCompat
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.os.Parcel
@@ -53,16 +54,16 @@ class SearchResult : Parcelable {
     }
 
     constructor(`in`: Parcel) {
-        this.device = `in`.readParcelable(BluetoothDevice::class.java.classLoader)
+        this.device = ParcelCompat.read(`in`, BluetoothDevice::class.java.classLoader, BluetoothDevice::class.java)
         this.rssi = `in`.readInt()
         this.scanRecord = `in`.createByteArray()
     }
 
-    override fun equals(o: Any?): Boolean {
-        if (this === o) return true
-        if (o == null || javaClass != o.javaClass) return false
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || javaClass != other.javaClass) return false
 
-        val that = o as SearchResult
+        val that = other as SearchResult
 
         return device!! == that.device
     }

@@ -68,6 +68,7 @@ import com.inuker.bluetooth.library.receiver.listener.BluetoothStateChangeListen
 import com.inuker.bluetooth.library.search.SearchRequest
 import com.inuker.bluetooth.library.search.SearchResult
 import com.inuker.bluetooth.library.search.response.SearchResponse
+import androidx.core.os.BundleCompat
 import com.inuker.bluetooth.library.utils.BluetoothLog
 import com.inuker.bluetooth.library.utils.ListUtils
 import com.inuker.bluetooth.library.utils.proxy.ProxyBulk
@@ -153,7 +154,7 @@ class BluetoothClientImpl private constructor(context: Context?) : IBluetoothCli
                 checkRuntime(true)
                 if (response != null) {
                     data.setClassLoader(javaClass.classLoader)
-                    val profile = data.getParcelable<BleGattProfile>(EXTRA_GATT_PROFILE)
+                    val profile = BundleCompat.getParcelable(data, EXTRA_GATT_PROFILE, BleGattProfile::class.java)
                     response.onResponse(code, profile)
                 }
             }
@@ -417,7 +418,7 @@ class BluetoothClientImpl private constructor(context: Context?) : IBluetoothCli
                     SEARCH_STOP -> response.onSearchStopped()
 
                     DEVICE_FOUND -> {
-                        val device = data.getParcelable<SearchResult>(EXTRA_SEARCH_RESULT)
+                        val device = BundleCompat.getParcelable(data, EXTRA_SEARCH_RESULT, SearchResult::class.java)
                         response.onDeviceFounded(device!!)
                     }
 

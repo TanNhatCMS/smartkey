@@ -32,6 +32,7 @@ import com.inuker.bluetooth.library.model.BleGattProfile
 import com.inuker.bluetooth.library.utils.BluetoothLog
 import com.inuker.bluetooth.library.utils.BluetoothUtils
 import com.inuker.bluetooth.library.utils.ByteUtils
+import com.inuker.bluetooth.library.utils.GattCompat
 import com.inuker.bluetooth.library.utils.Version
 import com.inuker.bluetooth.library.utils.proxy.ProxyBulk
 import com.inuker.bluetooth.library.utils.proxy.ProxyInterceptor
@@ -263,6 +264,7 @@ class BleConnectWorker(mac: String, runtimeChecker: RuntimeChecker) : Handler.Ca
         BluetoothUtils.sendBroadcast(intent)
     }
 
+    @Suppress("DEPRECATION")
     override fun openGatt(): Boolean {
         checkRuntime()
 
@@ -276,10 +278,14 @@ class BleConnectWorker(mac: String, runtimeChecker: RuntimeChecker) : Handler.Ca
         val context = BluetoothUtils.getContext()
         val callback: BluetoothGattCallback = BluetoothGattResponse(mBluetoothGattResponse)
 
-        if (Version.isMarshmallow()) {
-            mBluetoothGatt = mBluetoothDevice.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
+        // BluetoothGattConnectionSettings chỉ có từ API 37 nên chưa dùng được (minSdk 24);
+        // bản deprecated vẫn là API duy nhất, giữ nguyên hành vi LE + PHY 1M.
+        mBluetoothGatt = if (Build.VERSION.SDK_INT >= 26) {
+            mBluetoothDevice.connectGatt(
+                context, false, callback, BluetoothDevice.TRANSPORT_LE, BluetoothDevice.PHY_LE_1M_MASK
+            )
         } else {
-            mBluetoothGatt = mBluetoothDevice.connectGatt(context, false, callback)
+            mBluetoothDevice.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
         }
 
         if (mBluetoothGatt == null) {
@@ -406,8 +412,10 @@ class BleConnectWorker(mac: String, runtimeChecker: RuntimeChecker) : Handler.Ca
             return false
         }
 
-        characteristic.setValue(value ?: ByteUtils.EMPTY_BYTES)
-        if (!gatt.writeCharacteristic(characteristic)) {
+        if (!GattCompat.writeCharacteristic(
+                gatt, characteristic, value ?: ByteUtils.EMPTY_BYTES, characteristic.writeType
+            )
+        ) {
             BluetoothLog.e("writeCharacteristic failed")
             return false
         }
@@ -463,8 +471,7 @@ class BleConnectWorker(mac: String, runtimeChecker: RuntimeChecker) : Handler.Ca
             return false
         }
 
-        gattDescriptor.setValue(value ?: ByteUtils.EMPTY_BYTES)
-        if (!gatt.writeDescriptor(gattDescriptor)) {
+        if (!GattCompat.writeDescriptor(gatt, gattDescriptor, value ?: ByteUtils.EMPTY_BYTES)) {
             BluetoothLog.e("writeDescriptor failed")
             return false
         }
@@ -490,9 +497,11 @@ class BleConnectWorker(mac: String, runtimeChecker: RuntimeChecker) : Handler.Ca
             return false
         }
 
-        characteristic.setValue(value ?: ByteUtils.EMPTY_BYTES)
-        characteristic.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE)
-        if (!gatt.writeCharacteristic(characteristic)) {
+        if (!GattCompat.writeCharacteristic(
+                gatt, characteristic, value ?: ByteUtils.EMPTY_BYTES,
+                BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+            )
+        ) {
             BluetoothLog.e("writeCharacteristic failed")
             return false
         }
@@ -530,12 +539,7 @@ class BleConnectWorker(mac: String, runtimeChecker: RuntimeChecker) : Handler.Ca
         }
 
         val value: ByteArray = if (enable) BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE else BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE
-        if (!descriptor.setValue(value)) {
-            BluetoothLog.e("setValue for notify descriptor failed!")
-            return false
-        }
-
-        if (!gatt.writeDescriptor(descriptor)) {
+        if (!GattCompat.writeDescriptor(gatt, descriptor, value)) {
             BluetoothLog.e("writeDescriptor for notify failed")
             return false
         }
@@ -574,12 +578,7 @@ class BleConnectWorker(mac: String, runtimeChecker: RuntimeChecker) : Handler.Ca
         }
 
         val value: ByteArray = if (enable) BluetoothGattDescriptor.ENABLE_INDICATION_VALUE else BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE
-        if (!descriptor.setValue(value)) {
-            BluetoothLog.e("setValue for indicate descriptor failed!")
-            return false
-        }
-
-        if (!gatt.writeDescriptor(descriptor)) {
+        if (!GattCompat.writeDescriptor(gatt, descriptor, value)) {
             BluetoothLog.e("writeDescriptor for indicate failed")
             return false
         }

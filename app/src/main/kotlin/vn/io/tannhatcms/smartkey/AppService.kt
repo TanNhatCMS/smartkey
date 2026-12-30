@@ -17,8 +17,10 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.Build
 import android.os.Handler
+import android.os.Looper
 import android.os.IBinder
 import android.os.SystemClock
+import android.os.VibrationEffect
 import android.os.Vibrator
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
@@ -45,7 +47,7 @@ class AppService : Service() {
     private var sensorManager: SensorManager? = null
     private var shaking = false
     private var shakeListening = false
-    private val handler = Handler()
+    private val handler = Handler(Looper.getMainLooper())
     private var walkAwayMiss = 0
     private var walkAwayPolling = false
 
@@ -63,8 +65,7 @@ class AppService : Service() {
                     if ((Math.abs(x) > 17.0f || Math.abs(y) > 17.0f || Math.abs(z) > 17.0f) && !shaking) {
                         shaking = true
                         if (AppSetting.getInstance().isShakeOn) {
-                            val vibrator = getSystemService(VIBRATOR_SERVICE) as Vibrator
-                            vibrator.vibrate(800L)
+                            vibrateShort()
                             MyApplication.getInstance().onShakeClick()
                         }
                         shaking = false
@@ -85,7 +86,8 @@ class AppService : Service() {
                 MyApplication.getInstance().bluetoothClient!!.readRssi(
                     AppSetting.getInstance().bindMac,
                     object : BleReadRssiResponse {
-                        override fun onResponse(code: Int, rssi: Int?) {
+                        override fun onResponse(code: Int, data: Int?) {
+                            val rssi = data
                             if (code != 0 || rssi == null) {
                                 return
                             }
@@ -138,6 +140,17 @@ class AppService : Service() {
         EventBus.getDefault().unregister(this)
         stopWalkAwayPoll()
         super.onDestroy()
+    }
+
+    /** Rung ngắn: VibrationEffect từ API 26, Vibrator lấy qua getSystemService(Vibrator). */
+    private fun vibrateShort() {
+        val vibrator = getSystemService(Vibrator::class.java) ?: return
+        if (Build.VERSION.SDK_INT >= 26) {
+            vibrator.vibrate(VibrationEffect.createOneShot(800, VibrationEffect.DEFAULT_AMPLITUDE))
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(800L)
+        }
     }
 
     private fun registSensorIfNeed() {
@@ -224,10 +237,6 @@ class AppService : Service() {
             .addAction(R.drawable.ic_act_lock, getString(R.string.shortcut_lock), actionIntent(MyApplication.CMD_LOCK, 1))
             .addAction(R.drawable.ic_act_power, getString(R.string.shortcut_power), actionIntent(MyApplication.CMD_POWER, 4))
             .addAction(R.drawable.ic_act_find, getString(R.string.widget_find), actionIntent(MyApplication.CMD_FIND, 3))
-            .setStyle(
-                androidx.media.app.NotificationCompat.MediaStyle()
-                    .setShowActionsInCompactView(0, 1, 2)
-            )
         return builder.build()
     }
 
@@ -355,7 +364,7 @@ class AppService : Service() {
                 }
                 for (provider in lm.getProviders(true)) {
                     try {
-                        lm.requestSingleUpdate(provider, listener, null)
+                        lm.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper())
                     } catch (ignored: Exception) {
                     }
                 }

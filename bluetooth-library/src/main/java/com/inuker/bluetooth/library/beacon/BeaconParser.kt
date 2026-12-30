@@ -19,7 +19,7 @@ class BeaconParser {
 
     constructor(bytes: ByteArray?) {
         this.bytes = bytes
-        mByteBuffer = ByteBuffer.wrap(bytes).order(
+        mByteBuffer = ByteBuffer.wrap(bytes ?: ByteArray(0)).order(
                 ByteOrder.LITTLE_ENDIAN)
     }
 

@@ -252,7 +252,7 @@ class ByteUtils {
         @JvmStatic
         fun get(bytes: ByteArray?, offset: Int, len: Int): ByteArray {
             val result = ByteArray(len)
-            System.arraycopy(bytes, offset, result, 0, len)
+            System.arraycopy(bytes ?: ByteArray(0), offset, result, 0, len)
             return result
         }
 

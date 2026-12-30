@@ -14,7 +14,8 @@ class HookUtils {
         @JvmStatic
         fun getClass(name: String?): Class<*>? {
             try {
-                return Class.forName(name)
+                if (name == null) return null
+            return Class.forName(name)
             } catch (e: ClassNotFoundException) {
                 e.printStackTrace()
             }

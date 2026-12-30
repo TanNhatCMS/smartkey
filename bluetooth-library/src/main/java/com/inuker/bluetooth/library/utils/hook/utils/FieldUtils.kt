@@ -16,7 +16,7 @@ class FieldUtils {
             Validate.isTrue(StringUtils.isNotBlank(fieldName), "The field name must not be blank/empty")
             try {
                 // only consider the specified class by using getDeclaredField()
-                val field = cls!!.getDeclaredField(fieldName)
+                val field = cls!!.getDeclaredField(fieldName!!)
                 if (MemberUtils.isAccessible(field)) {
                     if (forceAccess) {
                         field.isAccessible = true

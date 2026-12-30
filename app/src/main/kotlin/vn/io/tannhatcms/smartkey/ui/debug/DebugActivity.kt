@@ -45,7 +45,7 @@ class DebugActivity : AppCompatActivity() {
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
                 AppLog.i("Debug", "injecting fake scan devices")
                 val app = MyApplication.getInstance()
-                val adapter = android.bluetooth.BluetoothAdapter.getDefaultAdapter()
+                val adapter = getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter
                     ?: return@postDelayed
                 for (mac in arrayOf("FF:23:34:56:7C:55", "FF:AA:BB:CC:DD:EE")) {
                     if (!app.bleDeviceHashMap.containsKey(mac)) {

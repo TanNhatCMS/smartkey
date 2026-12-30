@@ -23,8 +23,8 @@ class BluetoothLESearcher private constructor() : BluetoothSearcher() {
     @SuppressLint("MissingPermission")
     @TargetApi(Build.VERSION_CODES.JELLY_BEAN_MR2)
     @Suppress("DEPRECATION")
-    override fun startScanBluetooth(response: BluetoothSearchResponse) {
-        super.startScanBluetooth(response)
+    override fun startScanBluetooth(callback: BluetoothSearchResponse) {
+        super.startScanBluetooth(callback)
 
         mBluetoothAdapter!!.startLeScan(mLeScanCallback)
     }

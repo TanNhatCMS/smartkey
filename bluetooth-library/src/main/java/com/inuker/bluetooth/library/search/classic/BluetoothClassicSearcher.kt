@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 
+import androidx.core.content.IntentCompat
 import com.inuker.bluetooth.library.search.BluetoothSearcher
 import com.inuker.bluetooth.library.search.SearchResult
 import com.inuker.bluetooth.library.search.response.BluetoothSearchResponse
@@ -83,7 +84,7 @@ class BluetoothClassicSearcher private constructor() : BluetoothSearcher() {
         override fun onReceive(context: Context, intent: Intent) {
             val action = intent.action
             if (BluetoothDevice.ACTION_FOUND == action) {
-                val device: BluetoothDevice? = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                val device: BluetoothDevice? = IntentCompat.getParcelableExtra(intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
                 val rssi = intent.getShortExtra(BluetoothDevice.EXTRA_RSSI, 0.toShort())
                 val result = SearchResult(device, rssi.toInt(), null)
                 notifyDeviceFounded(result)

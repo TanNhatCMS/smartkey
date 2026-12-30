@@ -36,6 +36,7 @@ import com.inuker.bluetooth.library.connect.options.BleConnectOptions
 import com.inuker.bluetooth.library.connect.response.BleGeneralResponse
 import com.inuker.bluetooth.library.search.BluetoothSearchManager
 import com.inuker.bluetooth.library.search.SearchRequest
+import androidx.core.os.BundleCompat
 import com.inuker.bluetooth.library.utils.BluetoothLog
 import java.util.UUID
 
@@ -48,14 +49,14 @@ class BluetoothServiceImpl private constructor() : IBluetoothService.Stub(), Han
 
     override fun callBluetoothApi(code: Int, args: Bundle?, response: IResponse?) {
         val msg = mHandler.obtainMessage(code, object : BleGeneralResponse {
-            override fun onResponse(code1: Int, data: Bundle?) {
+            override fun onResponse(code: Int, data: Bundle?) {
                 if (response != null) {
                     var bundle = data
                     if (bundle == null) {
                         bundle = Bundle()
                     }
                     try {
-                        response.onResponse(code1, bundle)
+                        response.onResponse(code, bundle)
                     } catch (e: Throwable) {
                         BluetoothLog.e(e)
                     }
@@ -71,15 +72,15 @@ class BluetoothServiceImpl private constructor() : IBluetoothService.Stub(), Han
     override fun handleMessage(msg: Message): Boolean {
         val args = msg.getData()
         val mac = args.getString(EXTRA_MAC)
-        val service = args.getSerializable(EXTRA_SERVICE_UUID) as UUID?
-        val character = args.getSerializable(EXTRA_CHARACTER_UUID) as UUID?
-        val descriptor = args.getSerializable(EXTRA_DESCRIPTOR_UUID) as UUID?
+        val service = BundleCompat.getSerializable(args, EXTRA_SERVICE_UUID, UUID::class.java)
+        val character = BundleCompat.getSerializable(args, EXTRA_CHARACTER_UUID, UUID::class.java)
+        val descriptor = BundleCompat.getSerializable(args, EXTRA_DESCRIPTOR_UUID, UUID::class.java)
         val value = args.getByteArray(EXTRA_BYTE_VALUE)
         val response = msg.obj as BleGeneralResponse?
 
         when (msg.what) {
             CODE_CONNECT -> {
-                val options = args.getParcelable<BleConnectOptions>(EXTRA_OPTIONS)
+                val options = BundleCompat.getParcelable(args, EXTRA_OPTIONS, BleConnectOptions::class.java)
                 BleConnectManager.connect(mac!!, options, response)
             }
 
@@ -102,7 +103,7 @@ class BluetoothServiceImpl private constructor() : IBluetoothService.Stub(), Han
             CODE_READ_RSSI -> BleConnectManager.readRssi(mac!!, response)
 
             CODE_SEARCH -> {
-                val request = args.getParcelable<SearchRequest>(EXTRA_REQUEST)
+                val request = BundleCompat.getParcelable(args, EXTRA_REQUEST, SearchRequest::class.java)
                 BluetoothSearchManager.search(request, response!!)
             }
 

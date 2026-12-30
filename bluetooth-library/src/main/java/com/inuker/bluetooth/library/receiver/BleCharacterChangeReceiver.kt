@@ -3,6 +3,7 @@ package com.inuker.bluetooth.library.receiver
 import android.content.Context
 import android.content.Intent
 
+import androidx.core.content.IntentCompat
 import com.inuker.bluetooth.library.Constants
 import com.inuker.bluetooth.library.receiver.listener.BleCharacterChangeListener
 
@@ -21,8 +22,8 @@ class BleCharacterChangeReceiver protected constructor(dispatcher: IReceiverDisp
 
     internal override fun onReceive(context: Context, intent: Intent): Boolean {
         val mac = intent.getStringExtra(Constants.EXTRA_MAC)
-        val service = intent.getSerializableExtra(Constants.EXTRA_SERVICE_UUID) as UUID?
-        val character = intent.getSerializableExtra(Constants.EXTRA_CHARACTER_UUID) as UUID?
+        val service = IntentCompat.getSerializableExtra(intent, Constants.EXTRA_SERVICE_UUID, UUID::class.java)
+        val character = IntentCompat.getSerializableExtra(intent, Constants.EXTRA_CHARACTER_UUID, UUID::class.java)
         val value = intent.getByteArrayExtra(Constants.EXTRA_BYTE_VALUE)
         onCharacterChanged(mac, service, character, value)
         return true

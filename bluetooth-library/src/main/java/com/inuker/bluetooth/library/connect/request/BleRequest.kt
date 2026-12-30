@@ -116,12 +116,12 @@ abstract class BleRequest(response: BleGeneralResponse?) : IBleConnectWorker, IB
         return Constants.getStatusText(getCurrentStatus())
     }
 
-    override fun readDescriptor(service: UUID, characteristic: UUID, descriptor: UUID): Boolean {
-        return mWorker!!.readDescriptor(service, characteristic, descriptor)
+    override fun readDescriptor(service: UUID, character: UUID, descriptor: UUID): Boolean {
+        return mWorker!!.readDescriptor(service, character, descriptor)
     }
 
-    override fun writeDescriptor(service: UUID, characteristic: UUID, descriptor: UUID, value: ByteArray?): Boolean {
-        return mWorker!!.writeDescriptor(service, characteristic, descriptor, value)
+    override fun writeDescriptor(service: UUID, character: UUID, descriptor: UUID, value: ByteArray?): Boolean {
+        return mWorker!!.writeDescriptor(service, character, descriptor, value)
     }
 
     abstract fun processRequest()
@@ -198,8 +198,8 @@ abstract class BleRequest(response: BleGeneralResponse?) : IBleConnectWorker, IB
         return mWorker!!.refreshDeviceCache()
     }
 
-    override fun readCharacteristic(service: UUID, characteristic: UUID): Boolean {
-        return mWorker!!.readCharacteristic(service, characteristic)
+    override fun readCharacteristic(service: UUID, character: UUID): Boolean {
+        return mWorker!!.readCharacteristic(service, character)
     }
 
     override fun writeCharacteristic(service: UUID, character: UUID, value: ByteArray?): Boolean {

@@ -1,5 +1,6 @@
 package com.inuker.bluetooth.library.model
 
+import com.inuker.bluetooth.library.utils.ParcelCompat
 import android.bluetooth.BluetoothGattCharacteristic
 import android.os.Parcel
 import android.os.ParcelUuid
@@ -22,7 +23,7 @@ class BleGattCharacter : Parcelable {
     private var descriptors: MutableList<BleGattDescriptor>? = null
 
     protected constructor(`in`: Parcel) {
-        uuid = `in`.readParcelable(ParcelUuid::class.java.classLoader)
+        uuid = ParcelCompat.read(`in`, ParcelUuid::class.java.classLoader, ParcelUuid::class.java)
         property = `in`.readInt()
         permissions = `in`.readInt()
         descriptors = `in`.createTypedArrayList(BleGattDescriptor.CREATOR)

@@ -14,6 +14,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.IntentCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import vn.io.tannhatcms.smartkey.R
@@ -35,6 +36,7 @@ class BleListActivity : AppCompatActivity(), View.OnClickListener {
     private val scanPermLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
             scanPermRequested = false
+            if (result.isEmpty()) return@registerForActivityResult
             val helper = BlePermissionHelper(this)
             if (result.values.all { it } && helper.hasScanPermissions) {
                 MyApplication.getInstance().startScan(this)
@@ -50,11 +52,13 @@ class BleListActivity : AppCompatActivity(), View.OnClickListener {
     private val bleBondReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == "android.bluetooth.device.action.BOND_STATE_CHANGED") {
-                val device = intent.getParcelableExtra<BluetoothDevice>("android.bluetooth.device.extra.DEVICE")
+                val device = IntentCompat.getParcelableExtra(
+                    intent, "android.bluetooth.device.extra.DEVICE", BluetoothDevice::class.java
+                )
                 val state = intent.getIntExtra("android.bluetooth.device.extra.BOND_STATE", 10)
                 AppLog.i("BleList", "bond broadcast mac=${device?.address ?: ""} state=$state")
                 if (state == 12 && device?.address == AppSetting.getInstance().bindMac) {
-                    onBackPressed()
+                    onBackPressedDispatcher.onBackPressed()
                 }
             }
         }

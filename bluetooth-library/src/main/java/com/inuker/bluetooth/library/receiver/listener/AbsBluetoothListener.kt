@@ -21,6 +21,7 @@ abstract class AbsBluetoothListener : Handler.Callback {
         mSyncHandler = Handler(Looper.getMainLooper(), this)
     }
 
+    @Suppress("UNCHECKED_CAST")
     override fun handleMessage(msg: Message): Boolean {
         val args = msg.obj as Array<Any?>
         when (msg.what) {

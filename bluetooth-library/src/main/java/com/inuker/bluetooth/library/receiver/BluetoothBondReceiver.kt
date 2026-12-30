@@ -4,6 +4,7 @@ import android.bluetooth.BluetoothDevice
 import android.content.Context
 import android.content.Intent
 
+import androidx.core.content.IntentCompat
 import com.inuker.bluetooth.library.receiver.listener.BluetoothBondStateChangeListener
 
 import java.util.Arrays
@@ -19,7 +20,7 @@ class BluetoothBondReceiver protected constructor(dispatcher: IReceiverDispatche
     }
 
     internal override fun onReceive(context: Context, intent: Intent): Boolean {
-        val device: BluetoothDevice? = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+        val device: BluetoothDevice? = IntentCompat.getParcelableExtra(intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
         val state = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, -1)
         if (device != null) {
             onBondStateChanged(device.getAddress(), state)
