@@ -75,7 +75,7 @@ class BlePermissionHelper {
             .getBoolean("scanPermDeniedForever", false)
 
     fun requestGpsPermissions() {
-        if (Build.VERSION.SDK_INT >= 23 && !isLocationPermission) {
+        if (!isLocationPermission) {
             AppLog.i(TAG, "requesting GPS permission")
             ActivityCompat.requestPermissions(mActivity!!, gpsPermissions, 2)
         }

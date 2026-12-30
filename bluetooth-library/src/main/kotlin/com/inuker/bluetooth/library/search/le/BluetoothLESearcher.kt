@@ -1,9 +1,7 @@
 package com.inuker.bluetooth.library.search.le
 
 import android.annotation.SuppressLint
-import android.annotation.TargetApi
 import android.bluetooth.BluetoothAdapter.LeScanCallback
-import android.os.Build
 
 import com.inuker.bluetooth.library.search.BluetoothSearcher
 import com.inuker.bluetooth.library.search.SearchResult
@@ -21,7 +19,6 @@ class BluetoothLESearcher private constructor() : BluetoothSearcher() {
     }
 
     @SuppressLint("MissingPermission")
-    @TargetApi(Build.VERSION_CODES.JELLY_BEAN_MR2)
     @Suppress("DEPRECATION")
     override fun startScanBluetooth(callback: BluetoothSearchResponse) {
         super.startScanBluetooth(callback)
@@ -30,7 +27,6 @@ class BluetoothLESearcher private constructor() : BluetoothSearcher() {
     }
 
     @SuppressLint("MissingPermission")
-    @TargetApi(Build.VERSION_CODES.JELLY_BEAN_MR2)
     @Suppress("DEPRECATION")
     override fun stopScanBluetooth() {
         try {
@@ -43,7 +39,6 @@ class BluetoothLESearcher private constructor() : BluetoothSearcher() {
     }
 
     @SuppressLint("MissingPermission")
-    @TargetApi(Build.VERSION_CODES.JELLY_BEAN_MR2)
     @Suppress("DEPRECATION")
     override fun cancelScanBluetooth() {
         mBluetoothAdapter!!.stopLeScan(mLeScanCallback)

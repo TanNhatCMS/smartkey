@@ -1,7 +1,6 @@
 package com.inuker.bluetooth.library.utils
 
 import android.annotation.SuppressLint
-import android.annotation.TargetApi
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
@@ -12,7 +11,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.text.TextUtils
@@ -88,8 +86,7 @@ class BluetoothUtils {
 
         @JvmStatic
         fun isBleSupported(): Boolean {
-            return Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR2
-                    && getContext() != null
+            return getContext() != null
                     && getContext()!!.packageManager.hasSystemFeature(
                     PackageManager.FEATURE_BLUETOOTH_LE)
         }
@@ -159,8 +156,7 @@ class BluetoothUtils {
         }
 
         @SuppressLint("MissingPermission")
-        @TargetApi(Build.VERSION_CODES.JELLY_BEAN_MR2)
-        @JvmStatic
+            @JvmStatic
         fun getConnectedBluetoothLeDevices(): List<BluetoothDevice> {
             val devices: MutableList<BluetoothDevice> = ArrayList()
 
@@ -174,8 +170,7 @@ class BluetoothUtils {
         }
 
         @SuppressLint("MissingPermission")
-        @TargetApi(Build.VERSION_CODES.JELLY_BEAN_MR2)
-        @JvmStatic
+            @JvmStatic
         fun getConnectStatus(mac: String?): Int {
             val manager = getBluetoothManager()
             if (manager != null) {
@@ -218,8 +213,7 @@ class BluetoothUtils {
         }
 
         @SuppressLint("MissingPermission")
-        @TargetApi(Build.VERSION_CODES.JELLY_BEAN_MR2)
-        @JvmStatic
+            @JvmStatic
         fun isDeviceConnected(mac: String?): Boolean {
             if (!TextUtils.isEmpty(mac) && isBleSupported()) {
                 val device = getBluetoothAdapter()!!.getRemoteDevice(mac)

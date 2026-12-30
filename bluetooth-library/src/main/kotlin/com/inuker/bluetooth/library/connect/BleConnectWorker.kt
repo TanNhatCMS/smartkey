@@ -1,7 +1,6 @@
 package com.inuker.bluetooth.library.connect
 
 import android.annotation.SuppressLint
-import android.annotation.TargetApi
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
@@ -33,7 +32,6 @@ import com.inuker.bluetooth.library.utils.BluetoothLog
 import com.inuker.bluetooth.library.utils.BluetoothUtils
 import com.inuker.bluetooth.library.utils.ByteUtils
 import com.inuker.bluetooth.library.utils.GattCompat
-import com.inuker.bluetooth.library.utils.Version
 import com.inuker.bluetooth.library.utils.proxy.ProxyBulk
 import com.inuker.bluetooth.library.utils.proxy.ProxyInterceptor
 import com.inuker.bluetooth.library.utils.proxy.ProxyUtils
@@ -602,7 +600,6 @@ class BleConnectWorker(mac: String, runtimeChecker: RuntimeChecker) : Handler.Ca
         return true
     }
 
-    @TargetApi(Build.VERSION_CODES.LOLLIPOP)
     override fun requestMtu(mtu: Int): Boolean {
         checkRuntime()
         BluetoothLog.v(String.format("requestMtu for %s, mtu = %d", getAddress(), mtu))
@@ -619,7 +616,6 @@ class BleConnectWorker(mac: String, runtimeChecker: RuntimeChecker) : Handler.Ca
         return true
     }
 
-    @TargetApi(Build.VERSION_CODES.LOLLIPOP)
     override fun requestConnectionPriority(connectionPriority: Int): Boolean {
         checkRuntime()
         BluetoothLog.v(String.format("requestConnectionPriority for %s, priority = %s", getAddress(), connectionPriority))
