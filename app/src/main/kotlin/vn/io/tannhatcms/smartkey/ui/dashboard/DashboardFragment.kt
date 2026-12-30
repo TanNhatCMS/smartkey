@@ -42,13 +42,20 @@ class DashboardFragment : Fragment() {
 
     private val bikeImagePicker =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null && saveBikeImage(uri)) {
-                requireContext().getSharedPreferences("save", 0)
-                    .edit().putString("bikeImage", "custom").apply()
-                refreshBikePreview()
-            } else if (uri != null) {
-                Toast.makeText(context, R.string.bike_opt_gallery, Toast.LENGTH_SHORT).show()
-            }
+            if (uri == null) return@registerForActivityResult
+            // Đọc/giải mã ảnh + ghi file là I/O nặng -> chạy nền, cập nhật UI trên main.
+            Thread {
+                val saved = saveBikeImage(uri)
+                activity?.runOnUiThread {
+                    if (saved) {
+                        requireContext().getSharedPreferences("save", 0)
+                            .edit().putString("bikeImage", "custom").apply()
+                        refreshBikePreview()
+                    } else {
+                        Toast.makeText(context, R.string.bike_opt_gallery, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }.start()
         }
 
     var auto_box: CompoundButton? = null
