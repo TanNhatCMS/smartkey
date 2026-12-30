@@ -372,7 +372,10 @@ class MyApplication : Application() {
      * Dò cặp byte trên toàn bộ record để không lọc nhầm mất thiết bị.
      */
     private fun isLockAdvertisement(record: ByteArray?): Boolean {
-        if (record == null || record.size < 2) return false
+        // Thiết bị đã kết nối sẵn (BluetoothUtils.getConnectedBluetoothLeDevices)
+        // đi vào SearchResult không có scanRecord — nhận luôn để không bị lọc mất.
+        if (record == null || record.isEmpty()) return true
+        if (record.size < 2) return false
         for (i in 0 until record.size - 1) {
             if (record[i] == 102.toByte() && record[i + 1] == 1.toByte()) return true
         }

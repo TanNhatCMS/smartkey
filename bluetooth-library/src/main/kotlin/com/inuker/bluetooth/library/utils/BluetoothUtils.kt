@@ -113,17 +113,6 @@ class BluetoothUtils {
             return false
         }
 
-        @SuppressLint("MissingPermission")
-        @JvmStatic
-        @Suppress("DEPRECATION")
-        fun closeBluetooth(): Boolean {
-            val adapter = getBluetoothAdapter()
-            if (adapter != null) {
-                return adapter.disable()
-            }
-            return false
-        }
-
         @JvmStatic
         fun getBluetoothManager(): BluetoothManager? {
             if (isBleSupported()) {

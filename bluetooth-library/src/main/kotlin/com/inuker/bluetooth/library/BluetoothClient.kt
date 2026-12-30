@@ -184,10 +184,6 @@ class BluetoothClient(context: Context?) : IBluetoothClient {
         return BluetoothUtils.openBluetooth()
     }
 
-    fun closeBluetooth(): Boolean {
-        return BluetoothUtils.closeBluetooth()
-    }
-
     fun isBleSupported(): Boolean {
         return BluetoothUtils.isBleSupported()
     }
