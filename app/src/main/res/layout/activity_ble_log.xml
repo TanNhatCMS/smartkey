@@ -30,13 +30,26 @@
             android:layout_centerVertical="true"
             android:layout_toRightOf="@id/button_back"
             android:layout_marginLeft="16dp" />
-        <ImageView
+        <TextView
             android:id="@+id/btn_clear"
-            android:padding="6dp"
-            android:src="@drawable/ic_set_refresh"
+            android:textSize="14sp"
+            android:textColor="@color/settings_accent"
+            android:padding="8dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/blelog_clear"
+            android:layout_centerVertical="true"
+            android:layout_toLeftOf="@id/btn_share" />
+        <TextView
+            android:id="@+id/btn_share"
+            android:textSize="14sp"
+            android:textColor="@color/settings_accent"
+            android:padding="8dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/applog_share"
             android:layout_centerVertical="true"
             android:layout_alignParentEnd="true" />
     </RelativeLayout>

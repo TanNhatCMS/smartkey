@@ -12,6 +12,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import vn.io.tannhatcms.smartkey.R
 import vn.io.tannhatcms.smartkey.ble.BleLogStore
+import vn.io.tannhatcms.smartkey.log.LogShareUtil
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -39,12 +40,22 @@ class BleLogActivity : AppCompatActivity() {
             adapter.reload()
             updateEmpty()
         }
+        findViewById<View>(R.id.btn_share).setOnClickListener { share() }
         adapter = LogAdapter()
         val list = findViewById<RecyclerView>(R.id.log_list)
         list.layoutManager = LinearLayoutManager(this)
         list.adapter = adapter
         emptyView = findViewById(R.id.log_empty)
         updateEmpty()
+    }
+
+    private fun share() {
+        LogShareUtil.shareTextAsFile(
+            this,
+            "ble-log",
+            getString(R.string.blelog_title),
+            BleLogStore.exportText()
+        )
     }
 
     private fun updateEmpty() {

@@ -1,6 +1,5 @@
 package vn.io.tannhatcms.smartkey.ui.debug
 
-import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -13,6 +12,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import vn.io.tannhatcms.smartkey.R
 import vn.io.tannhatcms.smartkey.log.AppLog
+import vn.io.tannhatcms.smartkey.log.LogShareUtil
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -50,14 +50,12 @@ class AppLogActivity : AppCompatActivity() {
     }
 
     private fun share() {
-        val text = AppLog.exportText()
-        if (text.isEmpty()) return
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, getString(R.string.applog_title))
-            putExtra(Intent.EXTRA_TEXT, text)
-        }
-        startActivity(Intent.createChooser(intent, getString(R.string.applog_share)))
+        LogShareUtil.shareTextAsFile(
+            this,
+            "app-log",
+            getString(R.string.applog_title),
+            AppLog.exportText()
+        )
     }
 
     private fun updateEmpty() {

@@ -72,6 +72,12 @@ class SmartKeyControlsService : ControlsProviderService() {
                     if (!subscribed) {
                         subscribed = true
                         EventBus.getDefault().register(listener)
+                        if (MyApplication.isCreated &&
+                            !MyApplication.isConnected() &&
+                            AppSetting.getInstance().bindMac.isNotEmpty()
+                        ) {
+                            MyApplication.getInstance().checkBluetooth()
+                        }
                         for (id in ids) subscriber.onNext(buildStatefulControl(id))
                     }
                 }
@@ -157,10 +163,12 @@ class SmartKeyControlsService : ControlsProviderService() {
 
     private fun buildStatefulControl(id: String): Control {
         val connected = MyApplication.isConnected()
+        val hasBoundBike = AppSetting.getInstance().bindMac.isNotEmpty()
         val app = if (MyApplication.isCreated) MyApplication.getInstance() else null
         val isLocked = app?.lenzeSwitch?.isLocked ?: true
         val statusText = when {
-            !connected -> getString(R.string.device_no_connect)
+            !hasBoundBike -> getString(R.string.notif_unbound)
+            !connected -> getString(R.string.notif_waiting, AppSetting.getInstance().bindDeviceName)
             id == ID_LOCK && isLocked -> getString(R.string.sim_lock)
             id == ID_LOCK -> getString(R.string.sim_unlock)
             else -> AppSetting.getInstance().bindDeviceName
@@ -175,7 +183,7 @@ class SmartKeyControlsService : ControlsProviderService() {
             .setSubtitle(AppSetting.getInstance().bindDeviceName)
             .setStructure(getString(R.string.app_name))
             .setDeviceType(deviceTypeFor(id))
-            .setStatus(if (connected) Control.STATUS_OK else Control.STATUS_DISABLED)
+            .setStatus(if (hasBoundBike) Control.STATUS_OK else Control.STATUS_DISABLED)
             .setStatusText(statusText)
             .setControlTemplate(template)
         if (Build.VERSION.SDK_INT >= 33 && id == ID_ENGINE) {

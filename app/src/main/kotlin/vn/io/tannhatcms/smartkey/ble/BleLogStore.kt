@@ -1,5 +1,9 @@
 package vn.io.tannhatcms.smartkey.ble
 
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
 /** Ring buffer of BLE traffic between the app and the lock (TX/RX/SIM). */
 object BleLogStore {
 
@@ -36,6 +40,14 @@ object BleLogStore {
 
     @Synchronized
     fun clear() = entries.clear()
+
+    /** Plain-text dump for sharing/exporting. */
+    fun exportText(): String {
+        val fmt = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US)
+        return snapshot().joinToString("\n") { e ->
+            "${fmt.format(Date(e.time))} ${e.dir} | ${e.note} | ${e.hex}"
+        }
+    }
 
     /** Human-readable meaning of a known protocol frame, with decoded field values. */
     fun describe(data: ByteArray, dir: String = ""): String {
