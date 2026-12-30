@@ -1,6 +1,7 @@
 package vn.io.tannhatcms.smartkey
 
 import android.Manifest
+import android.bluetooth.BluetoothManager
 import android.os.Build
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
@@ -15,6 +16,11 @@ import org.junit.runners.model.Statement
  * tests exercise the app UI, not the permission or battery-opt onboarding.
  */
 class UiTestRule : TestRule {
+
+    private companion object {
+        const val BLUETOOTH_TIMEOUT_MS = 10_000
+    }
+
     private val permissions = buildList {
         add(Manifest.permission.ACCESS_FINE_LOCATION)
         add(Manifest.permission.ACCESS_COARSE_LOCATION)
@@ -36,13 +42,7 @@ class UiTestRule : TestRule {
             hadPromptFlag = sp.contains("battOptAsked")
             previousPromptFlag = sp.getBoolean("battOptAsked", false)
             sp.edit().putBoolean("battOptAsked", true).commit()
-            // Dialog "Vui lòng bật Bluetooth" sẽ chiếm focus của cửa sổ test.
-            // bật BT qua shell (bỏ qua nếu emulator không hỗ trợ).
-            try {
-                InstrumentationRegistry.getInstrumentation().uiAutomation
-                    .executeShellCommand("cmd bluetooth_manager enable").close()
-            } catch (ignored: Exception) {
-            }
+            ensureBluetoothOn()
         }
 
         override fun after() {
@@ -50,6 +50,26 @@ class UiTestRule : TestRule {
             if (hadPromptFlag) editor.putBoolean("battOptAsked", previousPromptFlag)
             else editor.remove("battOptAsked")
             editor.commit()
+        }
+    }
+
+    /**
+     * MainActivity hiện dialog "Vui lòng bật Bluetooth" khi BT tắt; dialog đó chiếm
+     * window focus làm Espresso fail (RootViewWithoutFocus/NoMatchingView). Bật BT
+     * qua shell và chờ tới khi adapter báo bật xong.
+     */
+    private fun ensureBluetoothOn() {
+        try {
+            InstrumentationRegistry.getInstrumentation().uiAutomation
+                .executeShellCommand("cmd bluetooth_manager enable").close()
+        } catch (ignored: Exception) {
+        }
+        val adapter = InstrumentationRegistry.getInstrumentation().targetContext
+            .getSystemService(BluetoothManager::class.java)?.adapter ?: return
+        var waited = 0
+        while (!adapter.isEnabled && waited < BLUETOOTH_TIMEOUT_MS) {
+            Thread.sleep(250)
+            waited += 250
         }
     }
 
