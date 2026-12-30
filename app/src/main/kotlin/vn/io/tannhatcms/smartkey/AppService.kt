@@ -208,6 +208,7 @@ class AppService : Service() {
         }
     }
 
+    @Suppress("DEPRECATION")
     private fun buildNotification(): Notification {
         val device = AppSetting.getInstance().bindDeviceName
         val bound = AppSetting.getInstance().bindMac.isNotEmpty()
@@ -248,6 +249,12 @@ class AppService : Service() {
             .addAction(R.drawable.ic_act_lock, getString(R.string.shortcut_lock), actionIntent(MyApplication.CMD_LOCK, 1))
             .addAction(R.drawable.ic_act_power, getString(R.string.shortcut_power), actionIntent(MyApplication.CMD_POWER, 4))
             .addAction(R.drawable.ic_act_find, getString(R.string.widget_find), actionIntent(MyApplication.CMD_FIND, 3))
+            // MediaStyle để 3 nút thao tác hiện thành icon ở hàng nút nhanh.
+            // androidx.media deprecated nhưng chưa có bản thay thế nào không cần MediaSession (media3).
+            .setStyle(
+                androidx.media.app.NotificationCompat.MediaStyle()
+                    .setShowActionsInCompactView(0, 1, 2)
+            )
         return builder.build()
     }
 
