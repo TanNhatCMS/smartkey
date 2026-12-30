@@ -12,11 +12,8 @@ import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.rule.GrantPermissionRule
 import org.junit.Rule
-import android.Manifest
 import vn.io.tannhatcms.smartkey.R
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -30,13 +27,7 @@ import org.junit.runner.RunWith
 class ThemeUiTest {
 
     @get:Rule
-    val permissionRule: GrantPermissionRule = GrantPermissionRule.grant(
-        android.Manifest.permission.POST_NOTIFICATIONS,
-        android.Manifest.permission.ACCESS_FINE_LOCATION,
-        android.Manifest.permission.ACCESS_COARSE_LOCATION,
-        android.Manifest.permission.BLUETOOTH_SCAN,
-        android.Manifest.permission.BLUETOOTH_CONNECT
-    )
+    val uiRule = UiTestRule()
 
     private fun ctx() = InstrumentationRegistry.getInstrumentation().targetContext
 
@@ -46,9 +37,11 @@ class ThemeUiTest {
         instr.waitForIdleSync()
     }
 
-    private fun launchSettingsTab() {
-        ActivityScenario.launch(MainActivity::class.java)
-        onView(withId(R.id.navigation_dashboard)).perform(click())
+    private fun withSettingsTab(block: () -> Unit) {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            onView(withId(R.id.navigation_dashboard)).perform(click())
+            block()
+        }
     }
 
     private fun checkAllSettingsRows() {
@@ -72,24 +65,23 @@ class ThemeUiTest {
     @Test
     fun t1_allSettingsRowsDisplayed_dark() {
         setNightMode(AppCompatDelegate.MODE_NIGHT_YES)
-        launchSettingsTab()
-        checkAllSettingsRows()
+        withSettingsTab { checkAllSettingsRows() }
     }
 
     @Test
     fun t2_allSettingsRowsDisplayed_light() {
         setNightMode(AppCompatDelegate.MODE_NIGHT_NO)
-        launchSettingsTab()
-        checkAllSettingsRows()
+        withSettingsTab { checkAllSettingsRows() }
     }
 
     // ---- 2. adaptive palette follows theme mode ----
 
     private fun resolvedColor(nameRes: Int): Int {
-        val scenario = ActivityScenario.launch(MainActivity::class.java)
         var color = 0
-        scenario.onActivity { act ->
-            color = act.resources.getColor(nameRes, act.theme)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { act ->
+                color = act.resources.getColor(nameRes, act.theme)
+            }
         }
         return color
     }
@@ -127,16 +119,20 @@ class ThemeUiTest {
 
         sp.edit().putInt("themeMode", AppCompatDelegate.MODE_NIGHT_YES).commit()
         setNightMode(AppCompatDelegate.MODE_NIGHT_YES)
-        ActivityScenario.launch(MainActivity::class.java).onActivity { act ->
-            val night = act.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-            assertEquals(Configuration.UI_MODE_NIGHT_YES, night)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { act ->
+                val night = act.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+                assertEquals(Configuration.UI_MODE_NIGHT_YES, night)
+            }
         }
 
         sp.edit().putInt("themeMode", AppCompatDelegate.MODE_NIGHT_NO).commit()
         setNightMode(AppCompatDelegate.MODE_NIGHT_NO)
-        ActivityScenario.launch(MainActivity::class.java).onActivity { act ->
-            val night = act.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-            assertEquals(Configuration.UI_MODE_NIGHT_NO, night)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { act ->
+                val night = act.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+                assertEquals(Configuration.UI_MODE_NIGHT_NO, night)
+            }
         }
     }
 
@@ -147,13 +143,14 @@ class ThemeUiTest {
         val sp = ApplicationProvider.getApplicationContext<android.content.Context>()
             .getSharedPreferences("save", 0)
         sp.edit().putBoolean("isWalkAwayLockOn", false).commit()
-        launchSettingsTab()
-        onView(withId(R.id.checkbox_walkaway)).perform(scrollTo(), click())
-        Thread.sleep(300)
-        assertTrue(sp.getBoolean("isWalkAwayLockOn", false))
-        onView(withId(R.id.checkbox_walkaway)).perform(scrollTo(), click())
-        Thread.sleep(300)
-        assertTrue(!sp.getBoolean("isWalkAwayLockOn", true))
+        withSettingsTab {
+            onView(withId(R.id.checkbox_walkaway)).perform(scrollTo(), click())
+            Thread.sleep(300)
+            assertTrue(sp.getBoolean("isWalkAwayLockOn", false))
+            onView(withId(R.id.checkbox_walkaway)).perform(scrollTo(), click())
+            Thread.sleep(300)
+            assertTrue(!sp.getBoolean("isWalkAwayLockOn", true))
+        }
     }
 
     // ---- 5. command protocol constants ----
@@ -181,8 +178,9 @@ class ThemeUiTest {
 
     @Test
     fun t8_debugActivity_launchable() {
-        ActivityScenario.launch(vn.io.tannhatcms.smartkey.ui.debug.DebugActivity::class.java)
-        onView(withId(R.id.back)).check(matches(isDisplayed()))
-        onView(withId(R.id.send)).check(matches(isDisplayed()))
+        ActivityScenario.launch(vn.io.tannhatcms.smartkey.ui.debug.DebugActivity::class.java).use {
+            onView(withId(R.id.back)).check(matches(isDisplayed()))
+            onView(withId(R.id.send)).check(matches(isDisplayed()))
+        }
     }
 }

@@ -7,6 +7,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import vn.io.tannhatcms.smartkey.ui.dashboard.SliderDialog
@@ -21,30 +22,39 @@ import vn.io.tannhatcms.smartkey.ui.dashboard.SliderDialog
 @RunWith(AndroidJUnit4::class)
 class SliderDialogTest {
 
+    @get:Rule
+    val uiRule = UiTestRule()
+
     private fun showAndCheck() {
         val instr = InstrumentationRegistry.getInstrumentation()
         var dialog: Dialog? = null
         var decor: View? = null
-        val scenario = ActivityScenario.launch(MainActivity::class.java)
-        scenario.onActivity { act ->
-            val dlg = SliderDialog.Builder(act)
-                .setTitle(act.getString(R.string.autolock_1))
-                .create()
-            dlg.show()
-            dialog = dlg
-            decor = dlg.window!!.decorView
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            try {
+                scenario.onActivity { act ->
+                    val dlg = SliderDialog.Builder(act)
+                        .setTitle(act.getString(R.string.autolock_1))
+                        .create()
+                    dlg.show()
+                    dialog = dlg
+                    decor = dlg.window!!.decorView
+                }
+                Thread.sleep(1500) // let the dialog window run its first traversal
+                instr.runOnMainSync {
+                    assertTrue("dialog not showing", dialog!!.isShowing)
+                    assertTrue("picker1 not shown", decor!!.findViewById<View>(R.id.picker1).isShown)
+                    assertTrue("picker2 not shown", decor!!.findViewById<View>(R.id.picker2).isShown)
+                    assertTrue("value1 not shown", decor!!.findViewById<View>(R.id.value1).isShown)
+                    assertTrue("value2 not shown", decor!!.findViewById<View>(R.id.value2).isShown)
+                    assertTrue("confirm not shown", decor!!.findViewById<View>(R.id.button_confirm).isShown)
+                    assertTrue("cancel not shown", decor!!.findViewById<View>(R.id.button_cancel).isShown)
+                }
+                Thread.sleep(4000) // screencap window
+            } finally {
+                instr.runOnMainSync { dialog?.dismiss() }
+                instr.waitForIdleSync()
+            }
         }
-        Thread.sleep(1500) // let the dialog window run its first traversal
-        instr.runOnMainSync {
-            assertTrue("dialog not showing", dialog!!.isShowing)
-            assertTrue("picker1 not shown", decor!!.findViewById<View>(R.id.picker1).isShown)
-            assertTrue("picker2 not shown", decor!!.findViewById<View>(R.id.picker2).isShown)
-            assertTrue("value1 not shown", decor!!.findViewById<View>(R.id.value1).isShown)
-            assertTrue("value2 not shown", decor!!.findViewById<View>(R.id.value2).isShown)
-            assertTrue("confirm not shown", decor!!.findViewById<View>(R.id.button_confirm).isShown)
-            assertTrue("cancel not shown", decor!!.findViewById<View>(R.id.button_cancel).isShown)
-        }
-        Thread.sleep(4000) // screencap window
     }
 
     @Test
