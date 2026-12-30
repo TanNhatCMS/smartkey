@@ -35,8 +35,7 @@
         android:name="vn.io.tannhatcms.smartkey.ble.MyApplication"
         android:persistent="true"
         android:allowBackup="true"
-        android:supportsRtl="true"
-        android:extractNativeLibs="true">
+        android:supportsRtl="true">
         <activity
             android:name="vn.io.tannhatcms.smartkey.ui.debug.DebugActivity"
             android:exported="false"/>

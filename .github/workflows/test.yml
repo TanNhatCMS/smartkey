@@ -44,6 +44,28 @@ jobs:
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: chmod +x gradlew && ./gradlew connectedDebugAndroidTest --no-daemon
 
+      - name: Xác nhận số lượng instrumented tests
+        if: always()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          reports = list(Path("app/build/outputs/androidTest-results/connected/debug").rglob("TEST-*.xml"))
+          totals = dict(tests=0, failures=0, errors=0, skipped=0)
+          for path in reports:
+              root = ET.parse(path).getroot()
+              suites = [root] if root.tag == "testsuite" else root.findall("./testsuite")
+              for suite in suites:
+                  for key in totals:
+                      totals[key] += int(suite.get(key, "0"))
+          executed = totals["tests"] - totals["skipped"]
+          print(f'Instrumented tests: {totals["tests"]} total, {executed} executed, '
+                f'{totals["failures"]} failed, {totals["errors"]} errors, {totals["skipped"]} skipped')
+          if not reports or executed <= 0 or totals["failures"] or totals["errors"]:
+              raise SystemExit("Instrumented test report missing, empty or contains failures")
+          PY
+
       - name: Tải báo cáo khi fail
         if: failure()
         uses: actions/upload-artifact@v7

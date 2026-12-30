@@ -46,6 +46,13 @@ android {
         }
     }
 
+    packaging {
+        jniLibs {
+            // Giữ cách đóng gói native libs trước khi nâng AGP 9.
+            useLegacyPackaging = true
+        }
+    }
+
     buildFeatures {
         viewBinding true
         buildConfig true
@@ -60,26 +67,14 @@ android {
 }
 
 // Đặt tên APK: smartkey-<versionName>-<buildType>.apk (quy ước trong AGENTS.md).
-// AGP 9 bỏ applicationVariants/outputFileName, nên đổi tên file ngay sau bước package.
+// AGP 9.5.3 cung cấp VariantOutput.outputFileName; để AGP quản lý cả APK và metadata.
 androidComponents {
     onVariants(selector().all()) { variant ->
         def buildType = variant.buildType
         if (buildType != null) {
-            def apkName = "smartkey-${versionProps['versionName']}-${buildType}.apk"
-            def apkDir = layout.buildDirectory.dir("outputs/apk/${buildType}")
-            tasks.configureEach { pkg ->
-                if (pkg.name == "package${buildType.capitalize()}") {
-                    pkg.doLast {
-                        def dir = apkDir.get().asFile
-                        dir.eachFileMatch(~/.*\.apk/) { apk ->
-                            if (apk.name != apkName) {
-                                def target = new File(dir, apkName)
-                                target.delete()
-                                apk.renameTo(target)
-                            }
-                        }
-                    }
-                }
+            def apkName = "smartkey-${versionProps['versionName']}-${buildType}.apk".toString()
+            variant.outputs.each { output ->
+                output.outputFileName.set(apkName)
             }
         }
     }
