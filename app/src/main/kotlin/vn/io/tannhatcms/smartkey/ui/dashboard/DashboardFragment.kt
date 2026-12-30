@@ -184,6 +184,19 @@ class DashboardFragment : Fragment() {
         walkCheck.setOnCheckedChangeListener { _, b ->
             AppSetting.getInstance().setBooleanPref("isWalkAwayLockOn", b)
         }
+
+        val controlsRow = root.findViewById<View>(R.id.row_device_controls)
+        val controlsCheck = root.findViewById<View>(R.id.checkbox_device_controls) as CompoundButton
+        if (!vn.io.tannhatcms.smartkey.SmartKeyControlsService.isSupported()) {
+            controlsRow.visibility = View.GONE
+        } else {
+            controlsCheck.isChecked =
+                vn.io.tannhatcms.smartkey.SmartKeyControlsService.isEnabled(requireContext())
+            controlsCheck.setOnCheckedChangeListener { _, b ->
+                vn.io.tannhatcms.smartkey.SmartKeyControlsService.setEnabled(requireContext(), b)
+            }
+            controlsRow.setOnClickListener { controlsCheck.toggle() }
+        }
     }
 
     /** Swap the launcher icon to match the selected bike (Wave <-> default). */

@@ -44,6 +44,16 @@
             android:enabled="true"
             android:exported="true"
             android:foregroundServiceType="connectedDevice|dataSync"/>
+        <service
+            android:name="vn.io.tannhatcms.smartkey.SmartKeyControlsService"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true"
+            android:permission="android.permission.BIND_CONTROLS">
+            <intent-filter>
+                <action android:name="android.service.controls.ControlsProviderService"/>
+            </intent-filter>
+        </service>
         <receiver
             android:name="vn.io.tannhatcms.smartkey.NotificationActionReceiver"
             android:exported="false">
@@ -86,7 +96,20 @@
             android:exported="true"
             android:noHistory="true"
             android:excludeFromRecents="true"
-            android:theme="@style/Permission.Theme.Activity.Transparent"/>
+            android:theme="@style/Permission.Theme.Activity.Transparent">
+            <intent-filter>
+                <action android:name="vn.io.tannhatcms.smartkey.QUICK_ACTION"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data
+                    android:scheme="smartkey"
+                    android:host="action"/>
+            </intent-filter>
+        </activity>
         <activity
             android:name="vn.io.tannhatcms.smartkey.BleListActivity"
             android:exported="true"/>

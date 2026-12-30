@@ -222,4 +222,7 @@
     <string name="pwd_sync_msg">Unable to decrypt lock data (app password does not match the device). Enter the current 6-digit password of your lock to sync.</string>
     <string name="pwd_sync_hint">Enter 6-digit password</string>
     <string name="pwd_sync_done">Device password updated on app, verifying connection…</string>
+    <string name="setting_device_controls">Device controls</string>
+    <string name="setting_device_controls_sub">Add lock actions to Quick Settings Device Controls (Android 11+)</string>
+    <string name="ctrl_lock_title">Lock / Unlock</string>
 </resources>

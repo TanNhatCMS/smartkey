@@ -198,4 +198,7 @@
     <string name="pwd_sync_msg">Không giải mã được dữ liệu từ thiết bị (mật khẩu trên app không khớp với khóa). Nhập mật khẩu 6 chữ số hiện tại của khóa để đồng bộ lại.</string>
     <string name="pwd_sync_hint">Nhập mật khẩu 6 chữ số</string>
     <string name="pwd_sync_done">Đã cập nhật mật khẩu trên app, đang kiểm tra kết nối…</string>
+    <string name="setting_device_controls">Điều khiển thiết bị</string>
+    <string name="setting_device_controls_sub">Hiện nút khóa/xe trong mục Điều khiển thiết bị (Android 11+)</string>
+    <string name="ctrl_lock_title">Khóa / Mở khóa</string>
 </resources>

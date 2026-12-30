@@ -1,0 +1,220 @@
+package vn.io.tannhatcms.smartkey
+
+import android.app.PendingIntent
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.service.controls.Control
+import android.service.controls.ControlsProviderService
+import android.service.controls.DeviceTypes
+import android.service.controls.actions.BooleanAction
+import android.service.controls.actions.ControlAction
+import android.service.controls.templates.ControlButton
+import android.service.controls.templates.StatelessTemplate
+import android.service.controls.templates.ToggleTemplate
+import androidx.annotation.RequiresApi
+import org.greenrobot.eventbus.EventBus
+import org.greenrobot.eventbus.Subscribe
+import org.greenrobot.eventbus.ThreadMode
+import vn.io.tannhatcms.smartkey.ble.EventType
+import vn.io.tannhatcms.smartkey.ble.MessageEvent
+import vn.io.tannhatcms.smartkey.ble.MyApplication
+import vn.io.tannhatcms.smartkey.log.AppLog
+import java.util.concurrent.Flow
+import java.util.function.Consumer
+
+/**
+ * Exposes Smart Key actions in Android 11+ Device Controls (Quick Settings ->
+ * "Điều khiển thiết bị"), toggled via [setEnabled] from Settings.
+ */
+@RequiresApi(Build.VERSION_CODES.R)
+class SmartKeyControlsService : ControlsProviderService() {
+
+    override fun createPublisherForAllAvailable(): Flow.Publisher<Control> {
+        val items = ALL_IDS.map { buildStatelessControl(it) }
+        return Flow.Publisher { subscriber ->
+            subscriber.onSubscribe(object : Flow.Subscription {
+                private var cancelled = false
+                override fun request(n: Long) {
+                    if (cancelled || n <= 0) return
+                    cancelled = true
+                    for (c in items) subscriber.onNext(c)
+                    subscriber.onComplete()
+                }
+                override fun cancel() {
+                    cancelled = true
+                }
+            })
+        }
+    }
+
+    override fun createPublisherFor(controlIds: MutableList<String>): Flow.Publisher<Control> {
+        val ids = controlIds.filter { it in ALL_IDS }
+        return Flow.Publisher { subscriber ->
+            val listener = object {
+                @Subscribe(threadMode = ThreadMode.MAIN)
+                fun onMessageEvent(event: MessageEvent) {
+                    val t = event.eventType
+                    if (t == EventType.BT_CONNECTED || t == EventType.BT_DISCONNECTED ||
+                        t == EventType.BT_LOCK_CHANGE || t == EventType.BT_UI_CHANGED
+                    ) {
+                        for (id in ids) subscriber.onNext(buildStatefulControl(id))
+                    }
+                }
+            }
+            subscriber.onSubscribe(object : Flow.Subscription {
+                private var subscribed = false
+                private var cancelled = false
+                override fun request(n: Long) {
+                    if (cancelled || n <= 0) return
+                    if (!subscribed) {
+                        subscribed = true
+                        EventBus.getDefault().register(listener)
+                        for (id in ids) subscriber.onNext(buildStatefulControl(id))
+                    }
+                }
+                override fun cancel() {
+                    if (!cancelled) {
+                        cancelled = true
+                        if (subscribed) {
+                            EventBus.getDefault().unregister(listener)
+                        }
+                    }
+                }
+            })
+        }
+    }
+
+    override fun performControlAction(
+        controlId: String,
+        action: ControlAction,
+        consumer: Consumer<Int>
+    ) {
+        if (!MyApplication.isCreated) {
+            consumer.accept(ControlAction.RESPONSE_FAIL)
+            return
+        }
+        val app = MyApplication.getInstance()
+        if (!MyApplication.isConnected()) {
+            app.checkBluetooth()
+            AppLog.w("DeviceControls", "action=$controlId rejected: BLE not connected")
+            consumer.accept(ControlAction.RESPONSE_FAIL)
+            return
+        }
+        when (controlId) {
+            ID_LOCK -> {
+                val wantLock = (action as? BooleanAction)?.newState ?: !app.lenzeSwitch.isLocked
+                app.sendQuickCommand(if (wantLock) MyApplication.CMD_LOCK else MyApplication.CMD_UNLOCK)
+                app.lenzeSwitch.isLocked = wantLock
+                EventBus.getDefault().post(MessageEvent(EventType.BT_LOCK_CHANGE, null))
+            }
+            ID_POWER -> app.sendQuickCommand(MyApplication.CMD_POWER)
+            ID_FIND -> app.sendQuickCommand(MyApplication.CMD_FIND)
+            ID_ENGINE -> app.sendQuickCommand(MyApplication.CMD_ENGINE)
+            else -> {
+                consumer.accept(ControlAction.RESPONSE_UNKNOWN)
+                return
+            }
+        }
+        AppLog.i("DeviceControls", "performed action=$controlId")
+        consumer.accept(ControlAction.RESPONSE_OK)
+    }
+
+    private fun appPendingIntent(requestCode: Int): PendingIntent =
+        PendingIntent.getActivity(
+            this,
+            requestCode,
+            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+    private fun titleFor(id: String): String = when (id) {
+        ID_LOCK -> getString(R.string.ctrl_lock_title)
+        ID_POWER -> getString(R.string.shortcut_power)
+        ID_FIND -> getString(R.string.shortcut_find)
+        ID_ENGINE -> getString(R.string.shortcut_engine)
+        else -> getString(R.string.app_name)
+    }
+
+    private fun deviceTypeFor(id: String): Int = when (id) {
+        ID_LOCK -> DeviceTypes.TYPE_LOCK
+        ID_POWER -> DeviceTypes.TYPE_SWITCH
+        ID_FIND -> DeviceTypes.TYPE_LIGHT
+        ID_ENGINE -> DeviceTypes.TYPE_GENERIC_START_STOP
+        else -> DeviceTypes.TYPE_UNKNOWN
+    }
+
+    private fun buildStatelessControl(id: String): Control {
+        val builder = Control.StatelessBuilder(id, appPendingIntent(id.hashCode()))
+            .setTitle(titleFor(id))
+            .setSubtitle(AppSetting.getInstance().bindDeviceName)
+            .setStructure(getString(R.string.app_name))
+            .setDeviceType(deviceTypeFor(id))
+        return builder.build()
+    }
+
+    private fun buildStatefulControl(id: String): Control {
+        val connected = MyApplication.isConnected()
+        val app = if (MyApplication.isCreated) MyApplication.getInstance() else null
+        val isLocked = app?.lenzeSwitch?.isLocked ?: true
+        val statusText = when {
+            !connected -> getString(R.string.device_no_connect)
+            id == ID_LOCK && isLocked -> getString(R.string.sim_lock)
+            id == ID_LOCK -> getString(R.string.sim_unlock)
+            else -> AppSetting.getInstance().bindDeviceName
+        }
+        val template = if (id == ID_LOCK) {
+            ToggleTemplate(id, ControlButton(isLocked, titleFor(id)))
+        } else {
+            StatelessTemplate(id)
+        }
+        val builder = Control.StatefulBuilder(id, appPendingIntent(id.hashCode()))
+            .setTitle(titleFor(id))
+            .setSubtitle(AppSetting.getInstance().bindDeviceName)
+            .setStructure(getString(R.string.app_name))
+            .setDeviceType(deviceTypeFor(id))
+            .setStatus(if (connected) Control.STATUS_OK else Control.STATUS_DISABLED)
+            .setStatusText(statusText)
+            .setControlTemplate(template)
+        if (Build.VERSION.SDK_INT >= 33 && id == ID_ENGINE) {
+            builder.setAuthRequired(true)
+        }
+        return builder.build()
+    }
+
+    companion object {
+        private const val ID_LOCK = "ctrl_lock"
+        private const val ID_POWER = "ctrl_power"
+        private const val ID_FIND = "ctrl_find"
+        private const val ID_ENGINE = "ctrl_engine"
+        private val ALL_IDS = listOf(ID_LOCK, ID_POWER, ID_FIND, ID_ENGINE)
+
+        fun isSupported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+
+        fun isEnabled(context: Context): Boolean {
+            if (!isSupported()) return false
+            val state = context.packageManager.getComponentEnabledSetting(
+                ComponentName(context, SmartKeyControlsService::class.java)
+            )
+            return state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        }
+
+        fun setEnabled(context: Context, enabled: Boolean) {
+            if (!isSupported()) return
+            val newState = if (enabled) {
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            } else {
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            }
+            context.packageManager.setComponentEnabledSetting(
+                ComponentName(context, SmartKeyControlsService::class.java),
+                newState,
+                PackageManager.DONT_KILL_APP
+            )
+            AppSetting.getInstance().setBooleanPref("isDeviceControlsOn", enabled)
+            AppLog.i("DeviceControls", "service enabled=$enabled")
+        }
+    }
+}

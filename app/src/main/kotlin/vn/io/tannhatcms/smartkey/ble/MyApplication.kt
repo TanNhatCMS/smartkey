@@ -380,6 +380,7 @@ class MyApplication : Application() {
             bluetoothClient!!.registerBluetoothBondListener(mBluetoothBondListener)
         }
         AppSetting.getInstance().initValue()
+        vn.io.tannhatcms.smartkey.VoiceShortcuts.publish(this)
         AppLog.i(
             "BLE",
             "init AES KEY=${formatKeyInfo(BleAesUtils.KEY)} KEY2=${formatKeyInfo(BleAesUtils.KEY2)}"

@@ -29,6 +29,8 @@ class AppSetting private constructor() {
     @JvmField
     var isWalkAwayLockOn: Boolean = false
     @JvmField
+    var isDeviceControlsOn: Boolean = false
+    @JvmField
     var isParkLocationOn: Boolean = false
     @JvmField
     var isBubbleOn: Boolean = false
@@ -50,6 +52,7 @@ class AppSetting private constructor() {
         isWalkAwayLockOn = mSharedPreferences.getBoolean("isWalkAwayLockOn", false)
         isParkLocationOn = mSharedPreferences.getBoolean("isParkLocationOn", false)
         isBubbleOn = mSharedPreferences.getBoolean("isBubbleOn", false)
+        isDeviceControlsOn = mSharedPreferences.getBoolean("isDeviceControlsOn", false)
         parkLat = mSharedPreferences.getFloat("parkLat", 0.0f)
         parkLng = mSharedPreferences.getFloat("parkLng", 0.0f)
         parkTime = mSharedPreferences.getLong("parkTime", 0L)
@@ -84,6 +87,7 @@ class AppSetting private constructor() {
             "isWalkAwayLockOn" -> isWalkAwayLockOn = value
             "isParkLocationOn" -> isParkLocationOn = value
             "isBubbleOn" -> isBubbleOn = value
+            "isDeviceControlsOn" -> isDeviceControlsOn = value
         }
     }
 
