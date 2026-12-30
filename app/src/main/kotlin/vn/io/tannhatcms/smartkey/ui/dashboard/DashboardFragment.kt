@@ -97,6 +97,9 @@ class DashboardFragment : Fragment() {
             PwdDialog.Builder(requireContext()).create().show()
         }
         root.findViewById<View>(R.id.borrow_car).setOnLongClickListener { showPairDialog(); true }
+        root.findViewById<View>(R.id.row_sync_pwd).setOnClickListener {
+            PwdErrorDialog.Builder(requireContext()).create().show()
+        }
         root.findViewById<View>(R.id.logo).setOnClickListener { showLogo() }
         // 5 rapid taps -> open the debug simulator directly (no password, no bike needed)
         root.findViewById<View>(R.id.app_version).setOnClickListener {

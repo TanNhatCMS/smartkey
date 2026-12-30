@@ -17,7 +17,14 @@
             android:id="@id/tip_text"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Nhập mật khẩu thiết bị" />
+            android:text="@string/pwd_sync_title" />
+        <TextView
+            android:textSize="13sp"
+            android:textColor="@color/settings_subtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/pwd_sync_msg" />
         <EditText
             android:textSize="15sp"
             android:textColor="@color/dialog_text"
@@ -28,6 +35,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
+            android:hint="@string/pwd_sync_hint"
+            android:maxLength="6"
             android:inputType="numberPassword" />
         <LinearLayout
             android:layout_width="match_parent"

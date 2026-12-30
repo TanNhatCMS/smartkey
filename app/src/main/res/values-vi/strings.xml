@@ -193,4 +193,9 @@
     <string name="perm_denied_title">Cần cấp quyền</string>
     <string name="perm_denied_msg">Bạn đã từ chối quyền Bluetooth/Vị trí. Mở Cài đặt để cấp lại.</string>
     <string name="perm_denied_open">Mở Cài đặt</string>
+    <string name="pwd_sync_title">Đồng bộ mật khẩu thiết bị</string>
+    <string name="pwd_sync_sub">Nhập lại mật khẩu 6 số của khóa sau khi cài lại app</string>
+    <string name="pwd_sync_msg">Không giải mã được dữ liệu từ thiết bị (mật khẩu trên app không khớp với khóa). Nhập mật khẩu 6 chữ số hiện tại của khóa để đồng bộ lại.</string>
+    <string name="pwd_sync_hint">Nhập mật khẩu 6 chữ số</string>
+    <string name="pwd_sync_done">Đã cập nhật mật khẩu trên app, đang kiểm tra kết nối…</string>
 </resources>

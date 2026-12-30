@@ -274,13 +274,15 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
     }
 
     fun updateBatteryUI() {
-        if (MyApplication.getInstance().hasBattery) {
+        val app = MyApplication.getInstance()
+        AppLog.d("Home", "updateBatteryUI hasBattery=${app.hasBattery} v=${app.batteryV} level=${app.batteryLevel}")
+        if (app.hasBattery) {
             val batteryView = rootView!!.findViewById<View>(R.id.batteryView) as vn.io.tannhatcms.smartkey.ui.views.BatteryView
-            batteryView.setPower(MyApplication.getInstance().batteryLevel)
+            batteryView.setPower(app.batteryLevel)
             batteryView.visibility = View.VISIBLE
             val batteryText = rootView!!.findViewById<View>(R.id.batteryText2) as TextView
             batteryText.visibility = View.VISIBLE
-            batteryText.text = MyApplication.getInstance().batteryV + "V"
+            batteryText.text = app.batteryV + "V"
         }
     }
 

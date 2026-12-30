@@ -276,6 +276,49 @@
                     android:layout_height="20dp"
                     android:src="@drawable/ic_set_chevron" app:tint="@color/settings_accent" />
             </LinearLayout>
+            <View
+                android:background="@color/settings_divider"
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginLeft="54dp" />
+            <LinearLayout
+                android:id="@+id/row_sync_pwd"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:background="?attr/selectableItemBackground"
+                android:paddingLeft="16dp"
+                android:paddingRight="10dp"
+                android:layout_width="match_parent"
+                android:layout_height="60dp">
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:src="@drawable/ic_set_key" app:tint="@color/settings_accent"
+                    android:layout_marginRight="14dp" />
+                <LinearLayout
+                    android:orientation="vertical"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginRight="8dp">
+                    <TextView
+                        android:textSize="16sp"
+                        android:textColor="@color/settings_title"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/pwd_sync_title" />
+                    <TextView
+                        android:textSize="12sp"
+                        android:textColor="@color/settings_subtitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/pwd_sync_sub" />
+                </LinearLayout>
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:src="@drawable/ic_set_chevron" app:tint="@color/settings_accent" />
+            </LinearLayout>
         </LinearLayout>
 
         <TextView

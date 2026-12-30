@@ -34,6 +34,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var blePermissionHelper: BlePermissionHelper
     private var scanPermRequested = false
+    private var pwdErrorDialog: PwdErrorDialog? = null
 
     private var notifPermRequested = false
 
@@ -207,8 +208,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun onErrorMessage() {
-        val pwdDialog = PwdErrorDialog.Builder(this).create()
-        pwdDialog.show()
+        if (isFinishing || isDestroyed) return
+        if (pwdErrorDialog?.isShowing == true) return
+        pwdErrorDialog = PwdErrorDialog.Builder(this).create().also { it.show() }
     }
 
     /**

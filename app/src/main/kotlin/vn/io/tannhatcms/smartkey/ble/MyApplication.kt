@@ -49,6 +49,8 @@ class MyApplication : Application() {
     var passwordSaved = ""
     var delayTime = 150
     var pwdDefaultWarned = false
+    private var decryptErrorCount = 0
+    private var pwdErrorNotified = false
 
     private val enList = LinkedList<ByteArray>()
     private val handler = Handler(Looper.getMainLooper())
@@ -60,6 +62,10 @@ class MyApplication : Application() {
     // library (it only stores notify listeners on onResponse(0)).
     @Volatile
     var notifyReady = false
+    @Volatile
+    private var notifySubscribing = false
+    @Volatile
+    private var connectingInFlight = false
     private var notifyRetryCount = 0
     @Volatile
     private var connectPermWarned = false
@@ -84,6 +90,8 @@ class MyApplication : Application() {
         override fun onBluetoothStateChanged(openOrClosed: Boolean) {
             if (!openOrClosed) {
                 notifyReady = false
+                notifySubscribing = false
+                connectingInFlight = false
                 lenzeSwitch.bleConnected = false
                 EventBus.getDefault().post(MessageEvent(EventType.BT_UI_CHANGED, null))
             }
@@ -92,7 +100,8 @@ class MyApplication : Application() {
 
     /** Subscribe FFE1 notifications; result is handled by bleNotifyResponse.onResponse. */
     private fun requestNotify(mac: String) {
-        if (mac == "") return
+        if (mac == "" || notifyReady || notifySubscribing) return
+        notifySubscribing = true
         bluetoothClient!!.notify(
             mac,
             UUID.fromString("0000ffe0-0000-1000-8000-00805f9b34fb"),
@@ -101,11 +110,20 @@ class MyApplication : Application() {
         )
     }
 
+    private fun ByteArray.toHexString(): String =
+        joinToString(" ") { String.format("%02X", it.toInt() and 0xFF) }
+
     private val mBleConnectStatusListener = object : BleConnectStatusListener() {
         override fun onConnectStatusChanged(mac: String, status: Int) {
             AppLog.i("BLE", "connect status=$status mac=$mac")
             if (status == 16) {
+                connectingInFlight = false
                 lenzeSwitch.deviceMac = mac
+                if (notifyReady || notifySubscribing) {
+                    AppLog.d("BLE", "notify already active/subscribing for $mac, skip duplicate subscribe")
+                    EventBus.getDefault().post(MessageEvent(EventType.BT_UI_CHANGED, null))
+                    return
+                }
                 notifyRetryCount = 0
                 bluetoothClient!!.clearRequest(AppSetting.getInstance().bindMac, 6)
                 // No refreshCache() here: BluetoothGatt.refresh() wipes the
@@ -120,9 +138,13 @@ class MyApplication : Application() {
                     UUID.fromString("00002a19-0000-1000-8000-00805f9b34fb"),
                     object : BleReadResponse {
                         override fun onResponse(code: Int, data: ByteArray?) {
-                            if (code != 0 || data == null || data.isEmpty()) return
-                            AppLog.i("BLE", "battery read mac=$mac level=${data[0]}")
-                            batteryLevel = data[0].toInt()
+                            if (code != 0 || data == null || data.isEmpty()) {
+                                AppLog.d("BLE", "battery 2A19 read skip mac=$mac code=$code size=${data?.size ?: 0}")
+                                return
+                            }
+                            val level = data[0].toInt() and 0xFF
+                            AppLog.i("BLE", "battery 2A19 read mac=$mac level=$level")
+                            batteryLevel = level
                             if (batteryLevel > 0) {
                                 hasBattery = true
                                 EventBus.getDefault().post(MessageEvent(EventType.BT_BATTERY_GET, null))
@@ -137,7 +159,11 @@ class MyApplication : Application() {
             } else if (status == 32) {
                 AppLog.i("BLE", "device $mac disconnected")
                 pwdDefaultWarned = false
+                decryptErrorCount = 0
+                pwdErrorNotified = false
                 notifyReady = false
+                notifySubscribing = false
+                connectingInFlight = false
                 notifyRetryHandler.removeCallbacks(notifyRetryRunnable)
                 lenzeSwitch.bleConnected = false
                 lenzeSwitch.deviceMac = mac
@@ -189,31 +215,52 @@ class MyApplication : Application() {
             }
             if (value[0] != (-80).toByte() || value[1] != 4.toByte()) {
                 if (value[0] == (-79).toByte() && value[1] == 3.toByte()) {
-                    batteryLevel = value[4].toInt()
-                    val batteryInt1 = value[2].toInt() and 0xFF
-                    val batteryInt2 = value[3].toInt() and 0xFF
+                    val level = value.getOrNull(4)?.toInt()?.and(0xFF) ?: 0
+                    val batteryInt1 = value.getOrNull(2)?.toInt()?.and(0xFF) ?: 0
+                    val batteryInt2 = value.getOrNull(3)?.toInt()?.and(0xFF) ?: 0
+                    AppLog.i(
+                        "BLE",
+                        "battery rx raw=${value.toHexString()} v=$batteryInt1.$batteryInt2 level=$level"
+                    )
+                    BleLogStore.add("RX", value, BleLogStore.describe(value, "RX"))
+                    batteryLevel = level
                     if (batteryInt1 > 0 || batteryInt2 > 0 || batteryLevel > 0) {
                         hasBattery = true
                         batteryV = "$batteryInt1.$batteryInt2"
-                        AppLog.i("BLE", "battery rx ok")
-                        BleLogStore.add("RX", value, BleLogStore.describe(value, "RX"))
                         EventBus.getDefault().post(MessageEvent(EventType.BT_BATTERY_GET, null))
                     }
+                    return
+                }
+                if (value[0] == (-79).toByte()) {
+                    AppLog.i("BLE", "battery B1 rx raw=${value.toHexString()}")
+                    BleLogStore.add("RX", value, BleLogStore.describe(value, "RX"))
                     return
                 }
                 val decode = BleAesUtils.decryptAES(value) ?: return
                 val desc = BleLogStore.describe(decode, "RX")
                 BleLogStore.add("RX", decode, desc)
-                AppLog.d(
-                    "BLE",
-                    "rx ${decode.joinToString(" ") { String.format("%02X", it.toInt() and 0xFF) }}" +
-                        " ($desc)"
-                )
-                dealDeviceMessage(decode)
+                AppLog.d("BLE", "rx ${decode.toHexString()} ($desc)")
+                if (desc.contains("nghi sai key AES")) {
+                    AppLog.w(
+                        "BLE",
+                        "rx raw=${value.toHexString()} KEY=${BleAesUtils.KEY.toHexString()} KEY2=${BleAesUtils.KEY2.toHexString()}"
+                    )
+                }
+                dealDeviceMessage(decode, desc.contains("nghi sai key AES"))
                 return
             }
             BleLogStore.add("RX", value, BleLogStore.describe(value, "RX"))
             BleAesUtils.setNewKeyBytes(value[2], value[3], value[4], value[5])
+            decryptErrorCount = 0
+            pwdErrorNotified = false
+            AppLog.i(
+                "BLE",
+                "pwd sync raw=${value.toHexString()} KEY=${BleAesUtils.KEY.toHexString()} KEY2=${BleAesUtils.KEY2.toHexString()}"
+            )
+            AppLog.i(
+                "BLE",
+                "pwd sync raw=${value.toHexString()} KEY=${BleAesUtils.KEY.toHexString()} KEY2=${BleAesUtils.KEY2.toHexString()}"
+            )
             if ((value[2].toInt() and 0xFF) == 0 && (value[3].toInt() and 0xFF) == 1 &&
                 (value[4].toInt() and 0xFF) == 226 && (value[5].toInt() and 0xFF) == 64
             ) {
@@ -225,6 +272,7 @@ class MyApplication : Application() {
         }
 
         override fun onResponse(code: Int) {
+            notifySubscribing = false
             AppLog.d("BLE", "notify onResponse code=$code")
             if (code == 0) {
                 // Library stored our listener: replies will now reach onNotify.
@@ -261,7 +309,9 @@ class MyApplication : Application() {
     private val runnable222 = object : Runnable {
         override fun run() {
             checkBluetooth()
-            getBatteryV()
+            if (isConnected()) {
+                getBatteryV()
+            }
             handler.postDelayed(this, 2000L)
         }
     }
@@ -314,6 +364,10 @@ class MyApplication : Application() {
             bluetoothClient!!.registerBluetoothBondListener(mBluetoothBondListener)
         }
         AppSetting.getInstance().initValue()
+        AppLog.i(
+            "BLE",
+            "init AES KEY=${BleAesUtils.KEY.toHexString()} KEY2=${BleAesUtils.KEY2.toHexString()}"
+        )
         bluetoothClient!!.registerBluetoothStateListener(mBluetoothStateListener)
         handler.postDelayed(runnable222, 2000L)
         val filter = IntentFilter()
@@ -323,14 +377,15 @@ class MyApplication : Application() {
     }
 
     fun checkBluetooth() {
-        if (AppSetting.getInstance().bindMac != "") {
+        val mac = AppSetting.getInstance().bindMac
+        if (mac != "") {
             val client = bluetoothClient!!
-            if (client.getBondState(AppSetting.getInstance().bindMac) == 12) {
+            if (client.getBondState(mac) == 12 && client.getConnectStatus(mac) != 2 && !connectingInFlight) {
                 // bleConnected is driven by the notify subscription result
                 // (bleNotifyResponse.onResponse), not by the raw link state:
                 // a live GATT without the FFE1 subscription can send but is
                 // deaf to every reply.
-                connectDevice(AppSetting.getInstance().bindMac)
+                connectDevice(mac)
             }
             EventBus.getDefault().post(MessageEvent(EventType.BT_UI_CHANGED, null))
         }
@@ -343,9 +398,13 @@ class MyApplication : Application() {
             UUID.fromString("00002a19-0000-1000-8000-00805f9b34fb"),
             object : BleReadResponse {
                 override fun onResponse(code: Int, data: ByteArray?) {
-                    if (code != 0 || data == null || data.isEmpty()) return
-                    AppLog.i("BLE", "battery read level=${data[0]}")
-                    batteryLevel = data[0].toInt()
+                    if (code != 0 || data == null || data.isEmpty()) {
+                        AppLog.d("BLE", "battery 2A19 read skip code=$code size=${data?.size ?: 0}")
+                        return
+                    }
+                    val level = data[0].toInt() and 0xFF
+                    AppLog.i("BLE", "battery 2A19 read level=$level")
+                    batteryLevel = level
                     if (batteryLevel > 0) {
                         hasBattery = true
                         EventBus.getDefault().post(MessageEvent(EventType.BT_BATTERY_GET, null))
@@ -364,7 +423,11 @@ class MyApplication : Application() {
             ctrData,
             object : BleWriteResponse {
                 override fun onResponse(code: Int) {
-                    if (code == 0) AppLog.d("BLE", "write ok: getBatteryV")
+                    if (code == 0) {
+                        AppLog.d("BLE", "write ok: getBatteryV")
+                    } else {
+                        AppLog.w("BLE", "write failed: getBatteryV code=$code")
+                    }
                 }
             }
         )
@@ -428,6 +491,10 @@ class MyApplication : Application() {
             return
         }
         connectPermWarned = false
+        if (connectingInFlight || bluetoothClient!!.getConnectStatus(deviceMac) == 2) {
+            return
+        }
+        connectingInFlight = true
         bluetoothClient!!.stopSearch()
         bluetoothClient!!.registerConnectStatusListener(deviceMac, mBleConnectStatusListener)
         AppLog.i("BLE", "connecting $deviceMac")
@@ -436,6 +503,7 @@ class MyApplication : Application() {
             options,
             object : BleConnectResponse {
                 override fun onResponse(code: Int, data: BleGattProfile?) {
+                    connectingInFlight = false
                     AppLog.i("BLE", "connect result mac=$deviceMac code=$code")
                     if (code == 0) {
                         EventBus.getDefault().post(MessageEvent(EventType.BT_CONNECTED, null))
@@ -588,9 +656,29 @@ class MyApplication : Application() {
         handler.postDelayed({ sendDataToBle(byteArrayOf(-91, 1, 22, 22)) }, 200L)
     }
 
-    fun dealDeviceMessage(deviceMessages: ByteArray) {
+    fun syncLocalPassword(pwd: String) {
+        AppSetting.getInstance().setPassword(pwd)
+        BleAesUtils.setNewKey(pwd)
+        decryptErrorCount = 0
+        pwdErrorNotified = false
+        AppLog.i(
+            "BLE",
+            "local password synced -> KEY=${BleAesUtils.KEY.toHexString()} KEY2=${BleAesUtils.KEY2.toHexString()}"
+        )
+        if (isConnected()) {
+            getDeviceState()
+        }
+    }
+
+    fun dealDeviceMessage(deviceMessages: ByteArray, suspectWrongKey: Boolean = false) {
+        if (suspectWrongKey) {
+            handleWrongPasswordSignal()
+            return
+        }
         when (deviceMessages[0]) {
             (-95).toByte() -> {
+                decryptErrorCount = 0
+                pwdErrorNotified = false
                 if (deviceMessages[2] == 1.toByte()) {
                     Toast.makeText(
                         applicationContext,
@@ -608,6 +696,8 @@ class MyApplication : Application() {
                 }
             }
             (-94).toByte() -> {
+                decryptErrorCount = 0
+                pwdErrorNotified = false
                 if (deviceMessages[2] == 1.toByte()) {
                     Toast.makeText(applicationContext, resources.getString(R.string.name_modify_s_tips), Toast.LENGTH_LONG).show()
                 } else {
@@ -615,6 +705,8 @@ class MyApplication : Application() {
                 }
             }
             (-91).toByte() -> {
+                decryptErrorCount = 0
+                pwdErrorNotified = false
                 if (deviceMessages[2] == 2.toByte()) {
                     lenzeSwitch.isLocked = true
                     EventBus.getDefault().post(MessageEvent(EventType.BT_LOCK_CHANGE, null))
@@ -625,6 +717,8 @@ class MyApplication : Application() {
                 }
             }
             (-90).toByte() -> {
+                decryptErrorCount = 0
+                pwdErrorNotified = false
                 lenzeSwitch.bleConnected = true
                 if (deviceMessages[2] == 2.toByte()) {
                     lenzeSwitch.isLocked = true
@@ -669,13 +763,36 @@ class MyApplication : Application() {
                 EventBus.getDefault().post(MessageEvent(EventType.BT_UI_CHANGED, null))
                 EventBus.getDefault().post(MessageEvent(EventType.BT_LOCK_CHANGE, null))
             }
-            else -> {
-                if (oldPwdString.isNotEmpty()) {
-                    AppSetting.getInstance().setPassword(oldPwdString)
-                    BleAesUtils.setNewKey(oldPwdString)
+            (-88).toByte() -> {
+                if (!pwdErrorNotified) {
+                    pwdErrorNotified = true
+                    AppLog.w("BLE", "device reported wrong password (0xA8)")
+                    EventBus.getDefault().post(MessageEvent(EventType.BT_PWD_ERROR, null))
                 }
-                getPwd()
             }
+            else -> {
+                handleWrongPasswordSignal()
+            }
+        }
+    }
+
+    private fun handleWrongPasswordSignal() {
+        if (oldPwdString.isNotEmpty()) {
+            AppSetting.getInstance().setPassword(oldPwdString)
+            BleAesUtils.setNewKey(oldPwdString)
+        }
+        decryptErrorCount++
+        if (decryptErrorCount == 1) {
+            getPwd()
+            return
+        }
+        if (!pwdErrorNotified) {
+            pwdErrorNotified = true
+            AppLog.w(
+                "BLE",
+                "AES key mismatch (count=$decryptErrorCount), notifying user; KEY2=${BleAesUtils.KEY2.toHexString()}"
+            )
+            EventBus.getDefault().post(MessageEvent(EventType.BT_PWD_ERROR, null))
         }
     }
 

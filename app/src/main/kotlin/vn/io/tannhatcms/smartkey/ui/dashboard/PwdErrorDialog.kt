@@ -49,19 +49,21 @@ class PwdErrorDialog internal constructor(context: Context) : Dialog(context) {
         fun create(): PwdErrorDialog {
             cancleButton.setOnClickListener { mDialog.dismiss() }
             confirmButton.setOnClickListener {
-                if (MyApplication.getInstance().lenzeSwitch.bleConnected == true) {
-                    MyApplication.getInstance().setPassword(
-                        editText1.text.toString(),
-                        editText1.text.toString(),
-                        AppSetting.getInstance().password
-                    )
-                } else {
+                val pwd = editText1.text.toString().trim()
+                if (pwd.length != 6 || !pwd.all { it.isDigit() }) {
                     Toast.makeText(
                         mLayout.context,
-                        mLayout.context.resources.getString(R.string.device_no_connect),
+                        mLayout.context.resources.getString(R.string.pw_tips),
                         Toast.LENGTH_SHORT
                     ).show()
+                    return@setOnClickListener
                 }
+                MyApplication.getInstance().syncLocalPassword(pwd)
+                Toast.makeText(
+                    mLayout.context,
+                    mLayout.context.resources.getString(R.string.pwd_sync_done),
+                    Toast.LENGTH_SHORT
+                ).show()
                 mDialog.dismiss()
             }
             return mDialog

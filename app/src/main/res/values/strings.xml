@@ -217,4 +217,9 @@
     <string name="perm_denied_title">Permission required</string>
     <string name="perm_denied_msg">Bluetooth/Location permission was denied. Open Settings to grant it.</string>
     <string name="perm_denied_open">Open Settings</string>
+    <string name="pwd_sync_title">Sync device password</string>
+    <string name="pwd_sync_sub">Re-enter the lock\'s 6-digit password after reinstalling the app</string>
+    <string name="pwd_sync_msg">Unable to decrypt lock data (app password does not match the device). Enter the current 6-digit password of your lock to sync.</string>
+    <string name="pwd_sync_hint">Enter 6-digit password</string>
+    <string name="pwd_sync_done">Device password updated on app, verifying connection…</string>
 </resources>
