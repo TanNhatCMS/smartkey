@@ -1,6 +1,5 @@
 plugins {
     id 'com.android.application'
-    id 'org.jetbrains.kotlin.android'
 }
 
 // Version: đọc từ version.properties ở gốc project (nguồn duy nhất).
@@ -16,7 +15,7 @@ if (keystorePropsFile.exists()) {
 
 android {
     namespace 'vn.io.tannhatcms.smartkey'
-    compileSdk 36
+    compileSdk 37
 
     defaultConfig {
         applicationId 'vn.io.tannhatcms.smartkey'
@@ -47,12 +46,6 @@ android {
         }
     }
 
-    applicationVariants.all { variant ->
-        variant.outputs.all {
-            outputFileName = "smartkey-${versionProps['versionName']}-${variant.buildType.name}.apk"
-        }
-    }
-
     buildFeatures {
         viewBinding true
         buildConfig true
@@ -63,8 +56,32 @@ android {
         targetCompatibility JavaVersion.VERSION_1_8
     }
 
-    kotlinOptions {
-        jvmTarget = '1.8'
+    // AGP 9 dùng built-in Kotlin: jvmTarget mặc định lấy theo compileOptions.targetCompatibility.
+}
+
+// Đặt tên APK: smartkey-<versionName>-<buildType>.apk (quy ước trong AGENTS.md).
+// AGP 9 bỏ applicationVariants/outputFileName, nên đổi tên file ngay sau bước package.
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def buildType = variant.buildType
+        if (buildType != null) {
+            def apkName = "smartkey-${versionProps['versionName']}-${buildType}.apk"
+            def apkDir = layout.buildDirectory.dir("outputs/apk/${buildType}")
+            tasks.configureEach { pkg ->
+                if (pkg.name == "package${buildType.capitalize()}") {
+                    pkg.doLast {
+                        def dir = apkDir.get().asFile
+                        dir.eachFileMatch(~/.*\.apk/) { apk ->
+                            if (apk.name != apkName) {
+                                def target = new File(dir, apkName)
+                                target.delete()
+                                apk.renameTo(target)
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
