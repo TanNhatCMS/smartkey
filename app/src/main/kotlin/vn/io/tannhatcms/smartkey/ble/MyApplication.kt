@@ -158,10 +158,8 @@ class MyApplication : Application() {
         override fun onDeviceFounded(device: SearchResult) {
             isScanning = true
             val record = device.scanRecord
-            if (device.getName().isEmpty() || device.getName().endsWith("NULL") ||
-                record == null || record.size < 32 ||
-                record[30] != 102.toByte() || record[31] != 1.toByte()
-            ) {
+            if (!isLockAdvertisement(record)) {
+                AppLog.d("BLE", "skip ${device.getAddress()} name=${device.getName()} record=${record?.size ?: 0}")
                 return
             }
             bleDeviceHashMap[device.getAddress()] = device
@@ -365,6 +363,19 @@ class MyApplication : Application() {
                 }
             }
         )
+    }
+
+    /**
+     * Quảng cáo của khóa có cặp byte 0x66 0x01 (102, 1). Bản gốc kiểm tra cố định
+     * ở offset 30/31 — sai ngay khi độ dài gói adv đổi (tên dài/ngắn khác nhau).
+     * Dò cặp byte trên toàn bộ record để không lọc nhầm mất thiết bị.
+     */
+    private fun isLockAdvertisement(record: ByteArray?): Boolean {
+        if (record == null || record.size < 2) return false
+        for (i in 0 until record.size - 1) {
+            if (record[i] == 102.toByte() && record[i + 1] == 1.toByte()) return true
+        }
+        return false
     }
 
     fun startScan(activity: android.app.Activity) {

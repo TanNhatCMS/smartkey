@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.navigation.Navigation
@@ -32,6 +33,19 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var blePermissionHelper: BlePermissionHelper
+    private var scanPermRequested = false
+
+    private val scanPermLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+            scanPermRequested = false
+            val helper = BlePermissionHelper(this)
+            if (result.values.all { it } && helper.hasScanPermissions) {
+                MyApplication.getInstance().checkBluetooth()
+                promptBluetoothIfOff()
+            } else if (helper.onScanPermissionResult(false)) {
+                showPermissionSettingsDialog()
+            }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -85,17 +99,9 @@ class MainActivity : AppCompatActivity() {
 
     override fun onRestart() {
         super.onRestart()
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-            AppLog.i("MainActivity", "location permission granted")
-        } else {
-            MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.tip_loc_1)
-                .setMessage(R.string.tip_loc_2)
-                .setPositiveButton(R.string.button_confirm) { _, _ -> requestPermission() }
-                .show()
-        }
+        blePermissionHelper = BlePermissionHelper(this)
+        ensureScanPermissions()
         promptBluetoothIfOff()
-        requestPermission()
         MyApplication.getInstance().checkBluetooth()
     }
 
@@ -103,16 +109,39 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         MyApplication.getInstance().checkBluetooth()
         blePermissionHelper = BlePermissionHelper(this)
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-            AppLog.i("MainActivity", "location permission granted")
-        } else {
-            MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.tip_loc_1)
-                .setMessage(R.string.tip_loc_2)
-                .setPositiveButton(R.string.button_confirm) { _, _ -> requestPermission() }
-                .show()
-        }
+        ensureScanPermissions()
         promptBluetoothIfOff()
+    }
+
+    /**
+     * Xin quyền bằng hộp thoại hệ thống (Activity Result). Chỉ hiện hướng dẫn
+     * mở Cài đặt khi người dùng chọn "Không hỏi lại".
+     */
+    private fun ensureScanPermissions() {
+        blePermissionHelper = BlePermissionHelper(this)
+        if (blePermissionHelper.hasScanPermissions) {
+            scanPermRequested = false
+            return
+        }
+        if (blePermissionHelper.isScanPermissionPermanentlyDenied || scanPermRequested) return
+        scanPermRequested = true
+        scanPermLauncher.launch(blePermissionHelper.scanPermissions)
+    }
+
+    private fun showPermissionSettingsDialog() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.perm_denied_title)
+            .setMessage(R.string.perm_denied_msg)
+            .setPositiveButton(R.string.perm_denied_open) { _, _ ->
+                startActivity(
+                    Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:$packageName")
+                    )
+                )
+            }
+            .setNegativeButton(R.string.button_cancle, null)
+            .show()
     }
 
     /**

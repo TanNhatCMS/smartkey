@@ -1,32 +1,35 @@
 package com.inuker.bluetooth.library.utils
 
-import android.os.AsyncTask
 import android.os.Handler
 import android.os.Looper
 import java.util.concurrent.Executor
+import java.util.concurrent.Executors
 import java.util.concurrent.FutureTask
 
 /**
  * Created by dingjikerbo on 2016/8/24.
+ *
+ * AsyncTask đã deprecated từ API 30, thay bằng Executor; vẫn post việc lên main
+ * thread rồi mới nộp xuống executor giống bản gốc.
  */
-abstract class Task : AsyncTask<Void, Void, Void>() {
+abstract class Task {
 
     abstract fun doInBackground()
 
-    override fun doInBackground(vararg params: Void?): Void? {
-        doInBackground()
-        return null
-    }
-
     fun executeDelayed(executor: Executor?, delayInMillis: Long) {
-        getHandler().postDelayed({ executeOnExecutor(executor ?: AsyncTask.THREAD_POOL_EXECUTOR) }, delayInMillis)
+        getHandler().postDelayed({ run(executor) }, delayInMillis)
     }
 
     fun execute(executor: Executor?) {
-        getHandler().post { executeOnExecutor(executor ?: AsyncTask.THREAD_POOL_EXECUTOR) }
+        getHandler().post { run(executor) }
+    }
+
+    private fun run(executor: Executor?) {
+        (executor ?: DEFAULT_EXECUTOR).execute { doInBackground() }
     }
 
     companion object {
+        private val DEFAULT_EXECUTOR: Executor = Executors.newCachedThreadPool()
 
         @Volatile
         private var mHandler: Handler? = null
@@ -45,9 +48,7 @@ abstract class Task : AsyncTask<Void, Void, Void>() {
 
         @JvmStatic
         fun execute(task: Task?, executor: Executor?) {
-            if (task != null) {
-                task.execute(executor)
-            }
+            task?.execute(executor)
         }
 
         @JvmStatic

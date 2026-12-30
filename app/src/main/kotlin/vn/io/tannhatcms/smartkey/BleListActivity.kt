@@ -12,6 +12,7 @@ import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -29,6 +30,19 @@ class BleListActivity : AppCompatActivity(), View.OnClickListener {
     lateinit var bindMacText: TextView
     lateinit var bleAdapter: BleAdapter
     private lateinit var blePermissionHelper: BlePermissionHelper
+    private var scanPermRequested = false
+
+    private val scanPermLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+            scanPermRequested = false
+            val helper = BlePermissionHelper(this)
+            if (result.values.all { it } && helper.hasScanPermissions) {
+                MyApplication.getInstance().startScan(this)
+            } else {
+                helper.onScanPermissionResult(false)
+                textView_BT_State.text = getString(R.string.perm_denied_msg)
+            }
+        }
     lateinit var recyclerView: RecyclerView
     lateinit var textView_BT_State: TextView
     val data: MutableList<String> = ArrayList()
@@ -50,8 +64,6 @@ class BleListActivity : AppCompatActivity(), View.OnClickListener {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_ble_list)
         blePermissionHelper = BlePermissionHelper(this)
-        blePermissionHelper.requestGpsPermissions()
-        blePermissionHelper.requestBlePermissions()
         EventBus.getDefault().register(this)
         initView()
         MyApplication.getInstance().checkBluetooth()
@@ -153,11 +165,21 @@ class BleListActivity : AppCompatActivity(), View.OnClickListener {
                 refreshBindInfo()
                 renderSavedProfiles()
             }
+            EventType.BT_START_SCAN -> {
+                textView_BT_State.text = getString(R.string.ble_scanning)
+            }
+            EventType.BT_END_SCAN -> {
+                textView_BT_State.text =
+                    if (data.isEmpty()) getString(R.string.ble_no_device) else ""
+            }
             EventType.BT_UPDATE_SCAN -> runOnUiThread { refreshDevices() }
             EventType.BT_CONNECTING -> {
                 val scanResult = MyApplication.getInstance().connectScanResult
-                textView_BT_State.text =
-                    resources.getString(R.string.is_connecting) + scanResult?.getName() + "  " + scanResult?.getAddress()
+                textView_BT_State.text = if (scanResult == null) {
+                    getString(R.string.is_connecting)
+                } else {
+                    getString(R.string.is_connecting) + " " + scanResult.getName() + "  " + scanResult.getAddress()
+                }
             }
             else -> {}
         }
@@ -180,7 +202,15 @@ class BleListActivity : AppCompatActivity(), View.OnClickListener {
 
     override fun onResume() {
         super.onResume()
-        MyApplication.getInstance().startScan(this)
+        if (blePermissionHelper.hasScanPermissions) {
+            MyApplication.getInstance().startScan(this)
+        } else if (!scanPermRequested && !blePermissionHelper.isScanPermissionPermanentlyDenied) {
+            scanPermRequested = true
+            textView_BT_State.text = getString(R.string.ble_scanning)
+            scanPermLauncher.launch(blePermissionHelper.scanPermissions)
+        } else {
+            textView_BT_State.text = getString(R.string.perm_denied_msg)
+        }
         renderSavedProfiles()
     }
 

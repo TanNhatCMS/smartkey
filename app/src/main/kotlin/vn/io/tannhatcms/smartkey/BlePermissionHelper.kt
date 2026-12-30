@@ -19,7 +19,8 @@ class BlePermissionHelper {
     private val mContext: Context
     private val gpsPermissions = arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
     private val blPermissions = arrayOf("android.permission.BLUETOOTH_SCAN", "android.permission.BLUETOOTH_CONNECT")
-    private val bluetoothAdapter = BluetoothAdapter.getDefaultAdapter()
+    private val bluetoothAdapter: BluetoothAdapter?
+        get() = mContext.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter
 
     constructor(mActivity: Activity) {
         this.mActivity = mActivity
@@ -32,6 +33,46 @@ class BlePermissionHelper {
         this.mContext = context
         this.locationManager = mContext.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     }
+
+    /** Đã có đủ quyền để quét BLE chưa (12+ chỉ cần BLUETOOTH_SCAN, bản cũ cần vị trí). */
+    val hasScanPermissions: Boolean
+        get() = ContextCompat.checkSelfPermission(
+            mContext,
+            if (Build.VERSION.SDK_INT >= 31) "android.permission.BLUETOOTH_SCAN"
+            else Manifest.permission.ACCESS_FINE_LOCATION
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    /** Quyền cần xin để quét/thiết lập GATT theo từng phiên Android. */
+    val scanPermissions: Array<String>
+        get() = if (Build.VERSION.SDK_INT >= 31) {
+            arrayOf("android.permission.BLUETOOTH_SCAN", "android.permission.BLUETOOTH_CONNECT")
+        } else {
+            gpsPermissions
+        }
+
+    /**
+     * Gọi trong callback của RequestMultiplePermissions. Trả về true khi người
+     * dùng chọn "Không hỏi lại" -> không còn cách nào ngoài mở Cài đặt ứng dụng.
+     */
+    fun onScanPermissionResult(grantedAll: Boolean): Boolean {
+        val activity = mActivity ?: return false
+        if (grantedAll) {
+            mContext.getSharedPreferences("perm", 0).edit()
+                .putBoolean("scanPermDeniedForever", false).apply()
+            return false
+        }
+        val deniedForever = scanPermissions.all {
+            ContextCompat.checkSelfPermission(activity, it) != 0 &&
+                !ActivityCompat.shouldShowRequestPermissionRationale(activity, it)
+        }
+        mContext.getSharedPreferences("perm", 0).edit()
+            .putBoolean("scanPermDeniedForever", deniedForever).apply()
+        return deniedForever
+    }
+
+    val isScanPermissionPermanentlyDenied: Boolean
+        get() = mContext.getSharedPreferences("perm", 0)
+            .getBoolean("scanPermDeniedForever", false)
 
     fun requestGpsPermissions() {
         if (Build.VERSION.SDK_INT >= 23 && !isLocationPermission) {
@@ -96,7 +137,7 @@ class BlePermissionHelper {
             if (!isSupportBLE()) {
                 return false
             }
-            return bluetoothAdapter.isEnabled
+            return bluetoothAdapter?.isEnabled == true
         }
 
     val isEnableGps: Boolean

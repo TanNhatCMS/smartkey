@@ -187,4 +187,10 @@
     <string name="update_download_failed">Tải bản cập nhật thất bại</string>
     <string name="update_install_permission">Hãy cho phép cài ứng dụng không rõ nguồn gốc để cập nhật</string>
     <string name="update_install_failed">Không mở được trình cài đặt</string>
+    <string name="notif_unbound">Chưa kết nối thiết bị nào — đang chờ…</string>
+    <string name="ble_scanning">Đang tìm thiết bị…</string>
+    <string name="ble_no_device">Không tìm thấy thiết bị nào. Bấm Làm mới để quét lại.</string>
+    <string name="perm_denied_title">Cần cấp quyền</string>
+    <string name="perm_denied_msg">Bạn đã từ chối quyền Bluetooth/Vị trí. Mở Cài đặt để cấp lại.</string>
+    <string name="perm_denied_open">Mở Cài đặt</string>
 </resources>

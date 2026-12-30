@@ -191,8 +191,12 @@ class AppService : Service() {
 
     private fun buildNotification(): Notification {
         val device = AppSetting.getInstance().bindDeviceName
-        val text = if (MyApplication.isConnected()) getString(R.string.notif_connected, device)
-        else getString(R.string.notif_waiting, device)
+        val bound = AppSetting.getInstance().bindMac.isNotEmpty()
+        val text = when {
+            MyApplication.isConnected() -> getString(R.string.notif_connected, device)
+            !bound -> getString(R.string.notif_unbound)
+            else -> getString(R.string.notif_waiting, device)
+        }
 
         // Small icon: Wave selected -> the bike PNG (Samsung OneUI renders the
         // colored bike; stock Android renders its alpha as a white silhouette).
