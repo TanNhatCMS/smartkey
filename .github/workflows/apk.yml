@@ -3,14 +3,18 @@ name: APK build
 # Build APK Android — release ký bằng keystore lấy từ repo private TanNhatCMS/android-keystores
 # (cần secret KEYSTORE_REPO_TOKEN, PAT quyền Contents:Read trên repo đó).
 # Chạy tay (Run workflow) hoặc AI gọi `gh workflow run apk.yml` — không tự chạy theo push.
-# Mỗi lần chạy: bump version trong version.properties → build APK → commit, tag, GitHub Release.
-# Bump chạy TRƯỚC build nên APK đính kèm mang đúng version của tag — OTA (so tag với
-# BuildConfig.VERSION_NAME) cài xong là hết hỏi cập nhật.
+#
+# Thứ tự: (chốt version nếu có input) → build APK → artifact → GitHub Release với
+# tag = versionName mà APK mang → bump patch cho bản kế tiếp.
+# Bất biến cho OTA: tag release == versionName trong APK, nên AppUpdater so tag với
+# BuildConfig.VERSION_NAME sẽ hết hỏi cập nhật ngay sau khi cài.
+# Muốn phát hành version cụ thể: truyền inputs.version (workflow commit version đó
+# trước khi build) hoặc sửa version.properties trong một commit trước rồi chạy workflow.
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'versionName phát hành — bỏ trống để tự tăng patch (vd 3.1.0 → 3.1.1)'
+        description: 'versionName phát hành (vd 3.2.0) — bỏ trống để phát hành version hiện tại trong version.properties'
         required: false
 
 permissions:
@@ -47,26 +51,37 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      # Bump TRƯỚC khi build: APK sinh ra mang đúng version của tag/release.
-      - name: Bump version (trước khi build)
+      # Có input version thì chốt version đó + commit TRƯỚC khi build, để commit
+      # được tag (HEAD lúc release) chứa đúng version mà APK mang.
+      # Không có input thì build đúng version hiện tại trong version.properties.
+      - name: Chốt version phát hành (nếu có input)
         env:
           NEW_VERSION: ${{ inputs.version }}
         run: |
+          if [ -z "$NEW_VERSION" ]; then
+            echo "Không có input version — phát hành version hiện tại: $(grep -oP 'versionName=\K.+' version.properties)"
+            exit 0
+          fi
           python3 - <<'PY'
           import os, pathlib, re, sys
           p = pathlib.Path('version.properties')
           s = p.read_text(encoding='utf-8')
           old = re.search(r'versionName=(.+)', s).group(1).strip()
-          new = os.environ['NEW_VERSION'].strip() or re.sub(r'\d+$', lambda m: str(int(m.group()) + 1), old)
-          new = new.lstrip('vV')
+          new = os.environ['NEW_VERSION'].strip().lstrip('vV')
           if not re.fullmatch(r'\d+\.\d+\.\d+', new):
               sys.exit(f'versionName must be semver without "v" prefix: got "{new}"')
           code = int(re.search(r'versionCode=(\d+)', s).group(1)) + 1
           s = re.sub(r'versionCode=\d+', f'versionCode={code}', s)
           s = re.sub(r'versionName=.+', f'versionName={new}', s)
           p.write_text(s, encoding='utf-8')
-          print(f'bumped {old} -> {new}, versionCode {code}')
+          print(f'set version {old} -> {new}, versionCode {code}')
           PY
+          VERSION=$(grep -oP 'versionName=\K.+' version.properties)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add version.properties
+          git commit -m "Chốt version $VERSION [skip ci]"
+          git push origin HEAD:main
 
       - name: Build APK
         run: |
@@ -81,24 +96,40 @@ jobs:
             app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/release/*.apk
 
-      - name: Commit version + tag + GitHub Release
+      - name: GitHub Release (tag = version của APK)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION=$(grep -oP 'versionName=\K.+' version.properties)
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add version.properties
-          git commit -m "Phát hành $VERSION: bump version [skip ci]"
-          git push origin HEAD:main
-          # Tag trên commit vừa bump (không phải GITHUB_SHA cũ) để source của release
-          # khớp với version của APK đính kèm.
           TARGET_SHA=$(git rev-parse HEAD)
           if gh release view "$VERSION" >/dev/null 2>&1; then
-            echo "Release $VERSION đã tồn tại — bỏ qua tạo mới."
+            echo "Release $VERSION đã tồn tại — bỏ qua tạo mới và không bump."
+            echo "SKIP_BUMP=1" >> "$GITHUB_ENV"
           else
             gh release create "$VERSION" app/build/outputs/apk/release/*.apk \
               --target "$TARGET_SHA" \
               --title "Smart Key $VERSION" \
               --notes "APK release Smart Key $VERSION (đã ký, đúng version $VERSION)."
           fi
+
+      - name: Bump version cho bản kế tiếp
+        if: env.SKIP_BUMP != '1'
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          p = pathlib.Path('version.properties')
+          s = p.read_text(encoding='utf-8')
+          old = re.search(r'versionName=(.+)', s).group(1).strip()
+          new = re.sub(r'\d+$', lambda m: str(int(m.group()) + 1), old)
+          code = int(re.search(r'versionCode=(\d+)', s).group(1)) + 1
+          s = re.sub(r'versionCode=\d+', f'versionCode={code}', s)
+          s = re.sub(r'versionName=.+', f'versionName={new}', s)
+          p.write_text(s, encoding='utf-8')
+          print(f'next version {old} -> {new}, versionCode {code}')
+          PY
+          VERSION=$(grep -oP 'versionName=\K.+' version.properties)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add version.properties
+          git commit -m "Chuẩn bị $VERSION [skip ci]"
+          git push origin HEAD:main
