@@ -40,7 +40,7 @@
                 <ImageView
                     android:layout_width="24dp"
                     android:layout_height="24dp"
-                    android:src="@drawable/ic_set_lock_open" android:tint="@color/settings_accent"
+                    android:src="@drawable/ic_set_lock_open" app:tint="@color/settings_accent"
                     android:layout_marginRight="14dp" />
                 <LinearLayout
                     android:orientation="vertical"
@@ -85,7 +85,7 @@
                 <ImageView
                     android:layout_width="24dp"
                     android:layout_height="24dp"
-                    android:src="@drawable/ic_set_lock" android:tint="@color/settings_accent"
+                    android:src="@drawable/ic_set_lock" app:tint="@color/settings_accent"
                     android:layout_marginRight="14dp" />
                 <LinearLayout
                     android:orientation="vertical"
@@ -130,7 +130,7 @@
                 <ImageView
                     android:layout_width="24dp"
                     android:layout_height="24dp"
-                    android:src="@drawable/ic_set_key" android:tint="@color/settings_accent"
+                    android:src="@drawable/ic_set_key" app:tint="@color/settings_accent"
                     android:layout_marginRight="14dp" />
                 <TextView
                     android:textSize="16sp"
@@ -142,7 +142,7 @@
                 <ImageView
                     android:layout_width="20dp"
                     android:layout_height="20dp"
-                    android:src="@drawable/ic_set_chevron" android:tint="@color/settings_accent" />
+                    android:src="@drawable/ic_set_chevron" app:tint="@color/settings_accent" />
             </LinearLayout>
             <View
                 android:background="@color/settings_divider"
@@ -161,7 +161,7 @@
                 <ImageView
                     android:layout_width="24dp"
                     android:layout_height="24dp"
-                    android:src="@drawable/ic_set_bluetooth" android:tint="@color/settings_accent"
+                    android:src="@drawable/ic_set_bluetooth" app:tint="@color/settings_accent"
                     android:layout_marginRight="14dp" />
                 <TextView
                     android:textSize="16sp"
@@ -173,7 +173,7 @@
                 <ImageView
                     android:layout_width="20dp"
                     android:layout_height="20dp"
-                    android:src="@drawable/ic_set_chevron" android:tint="@color/settings_accent" />
+                    android:src="@drawable/ic_set_chevron" app:tint="@color/settings_accent" />
             </LinearLayout>
         </LinearLayout>
 
@@ -205,7 +205,7 @@
                 <ImageView
                     android:layout_width="24dp"
                     android:layout_height="24dp"
-                    android:src="@drawable/ic_set_shield" android:tint="@color/settings_accent"
+                    android:src="@drawable/ic_set_shield" app:tint="@color/settings_accent"
                     android:layout_marginRight="14dp" />
                 <LinearLayout
                     android:orientation="vertical"
@@ -250,7 +250,7 @@
                 <ImageView
                     android:layout_width="24dp"
                     android:layout_height="24dp"
-                    android:src="@drawable/ic_set_key" android:tint="@color/settings_accent"
+                    android:src="@drawable/ic_set_key" app:tint="@color/settings_accent"
                     android:layout_marginRight="14dp" />
                 <LinearLayout
                     android:orientation="vertical"
@@ -274,7 +274,7 @@
                 <ImageView
                     android:layout_width="20dp"
                     android:layout_height="20dp"
-                    android:src="@drawable/ic_set_chevron" android:tint="@color/settings_accent" />
+                    android:src="@drawable/ic_set_chevron" app:tint="@color/settings_accent" />
             </LinearLayout>
         </LinearLayout>
 
@@ -305,7 +305,7 @@
                 <ImageView
                     android:layout_width="24dp"
                     android:layout_height="24dp"
-                    android:src="@drawable/ic_set_volume" android:tint="@color/settings_accent"
+                    android:src="@drawable/ic_set_volume" app:tint="@color/settings_accent"
                     android:layout_marginRight="14dp" />
                 <TextView
                     android:textSize="16sp"
@@ -338,7 +338,7 @@
                 <ImageView
                     android:layout_width="24dp"
                     android:layout_height="24dp"
-                    android:src="@drawable/ic_set_place" android:tint="@color/settings_accent"
+                    android:src="@drawable/ic_set_place" app:tint="@color/settings_accent"
                     android:layout_marginRight="14dp" />
                 <LinearLayout
                     android:orientation="vertical"
@@ -367,7 +367,7 @@
                 <ImageView
                     android:layout_width="20dp"
                     android:layout_height="20dp"
-                    android:src="@drawable/ic_set_chevron" android:tint="@color/settings_accent" />
+                    android:src="@drawable/ic_set_chevron" app:tint="@color/settings_accent" />
             </LinearLayout>
             <View
                 android:background="@color/settings_divider"
@@ -405,7 +405,7 @@
                     android:layout_width="24dp"
                     android:layout_height="24dp"
                     android:src="@drawable/ic_set_theme"
-                    android:tint="@color/settings_accent"
+                    app:tint="@color/settings_accent"
                     android:layout_marginRight="14dp" />
                 <TextView
                     android:textSize="16sp"
@@ -474,7 +474,7 @@
                 <ImageView
                     android:layout_width="20dp"
                     android:layout_height="20dp"
-                    android:src="@drawable/ic_set_chevron" android:tint="@color/settings_accent" />
+                    android:src="@drawable/ic_set_chevron" app:tint="@color/settings_accent" />
             </LinearLayout>
             <View
                 android:background="@color/settings_divider"
@@ -493,7 +493,7 @@
                 <ImageView
                     android:layout_width="24dp"
                     android:layout_height="24dp"
-                    android:src="@drawable/ic_set_info" android:tint="@color/settings_accent"
+                    android:src="@drawable/ic_set_info" app:tint="@color/settings_accent"
                     android:layout_marginRight="14dp" />
                 <LinearLayout
                     android:orientation="vertical"
@@ -517,7 +517,7 @@
                 <ImageView
                     android:layout_width="20dp"
                     android:layout_height="20dp"
-                    android:src="@drawable/ic_set_chevron" android:tint="@color/settings_accent" />
+                    android:src="@drawable/ic_set_chevron" app:tint="@color/settings_accent" />
             </LinearLayout>
             <View
                 android:background="@color/settings_divider"
@@ -536,7 +536,7 @@
                 <ImageView
                     android:layout_width="24dp"
                     android:layout_height="24dp"
-                    android:src="@drawable/ic_set_info" android:tint="@color/settings_accent"
+                    android:src="@drawable/ic_set_info" app:tint="@color/settings_accent"
                     android:layout_marginRight="14dp" />
                 <LinearLayout
                     android:orientation="vertical"
@@ -560,7 +560,7 @@
                 <ImageView
                     android:layout_width="20dp"
                     android:layout_height="20dp"
-                    android:src="@drawable/ic_set_chevron" android:tint="@color/settings_accent" />
+                    android:src="@drawable/ic_set_chevron" app:tint="@color/settings_accent" />
             </LinearLayout>
             <View
                 android:background="@color/settings_divider"
@@ -579,7 +579,7 @@
                 <ImageView
                     android:layout_width="24dp"
                     android:layout_height="24dp"
-                    android:src="@drawable/ic_set_info" android:tint="@color/settings_accent"
+                    android:src="@drawable/ic_set_info" app:tint="@color/settings_accent"
                     android:layout_marginRight="14dp" />
                 <LinearLayout
                     android:orientation="vertical"
@@ -603,7 +603,7 @@
                 <ImageView
                     android:layout_width="20dp"
                     android:layout_height="20dp"
-                    android:src="@drawable/ic_set_chevron" android:tint="@color/settings_accent" />
+                    android:src="@drawable/ic_set_chevron" app:tint="@color/settings_accent" />
             </LinearLayout>
             <View
                 android:background="@color/settings_divider"
@@ -622,7 +622,7 @@
                 <ImageView
                     android:layout_width="24dp"
                     android:layout_height="24dp"
-                    android:src="@drawable/ic_set_edit" android:tint="@color/settings_accent"
+                    android:src="@drawable/ic_set_edit" app:tint="@color/settings_accent"
                     android:layout_marginRight="14dp" />
                 <LinearLayout
                     android:orientation="vertical"
@@ -646,7 +646,7 @@
                 <ImageView
                     android:layout_width="20dp"
                     android:layout_height="20dp"
-                    android:src="@drawable/ic_set_chevron" android:tint="@color/settings_accent" />
+                    android:src="@drawable/ic_set_chevron" app:tint="@color/settings_accent" />
             </LinearLayout>
             <View
                 android:background="@color/settings_divider"
@@ -665,7 +665,7 @@
                 <ImageView
                     android:layout_width="24dp"
                     android:layout_height="24dp"
-                    android:src="@drawable/ic_set_image" android:tint="@color/settings_accent"
+                    android:src="@drawable/ic_set_image" app:tint="@color/settings_accent"
                     android:layout_marginRight="14dp" />
                 <LinearLayout
                     android:orientation="vertical"
@@ -689,7 +689,7 @@
                 <ImageView
                     android:layout_width="20dp"
                     android:layout_height="20dp"
-                    android:src="@drawable/ic_set_chevron" android:tint="@color/settings_accent" />
+                    android:src="@drawable/ic_set_chevron" app:tint="@color/settings_accent" />
             </LinearLayout>
         </LinearLayout>
 
@@ -722,7 +722,7 @@
                 <ImageView
                     android:layout_width="24dp"
                     android:layout_height="24dp"
-                    android:src="@drawable/ic_set_info" android:tint="@color/settings_accent"
+                    android:src="@drawable/ic_set_info" app:tint="@color/settings_accent"
                     android:layout_marginRight="14dp" />
                 <LinearLayout
                     android:orientation="vertical"
@@ -746,7 +746,7 @@
                 <ImageView
                     android:layout_width="20dp"
                     android:layout_height="20dp"
-                    android:src="@drawable/ic_set_chevron" android:tint="@color/settings_accent" />
+                    android:src="@drawable/ic_set_chevron" app:tint="@color/settings_accent" />
             </LinearLayout>
         </LinearLayout>
 

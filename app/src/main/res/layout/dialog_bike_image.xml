@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout
+    xmlns:app="http://schemas.android.com/apk/res-auto" xmlns:android="http://schemas.android.com/apk/res/android"
     android:orientation="vertical"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -45,7 +46,7 @@
                 android:layout_width="18dp"
                 android:layout_height="18dp"
                 android:src="@drawable/ic_bike_check"
-                android:tint="@color/settings_accent"
+                app:tint="@color/settings_accent"
                 android:visibility="gone" />
         </LinearLayout>
         <LinearLayout
@@ -75,7 +76,7 @@
                 android:layout_width="18dp"
                 android:layout_height="18dp"
                 android:src="@drawable/ic_bike_check"
-                android:tint="@color/settings_accent"
+                app:tint="@color/settings_accent"
                 android:visibility="gone" />
         </LinearLayout>
         <LinearLayout
@@ -93,7 +94,7 @@
                 android:scaleType="fitCenter"
                 android:padding="12dp"
                 android:src="@drawable/ic_set_image"
-                android:tint="@color/settings_accent" />
+                app:tint="@color/settings_accent" />
             <TextView
                 android:textSize="15sp"
                 android:textColor="@color/settings_title"
@@ -107,7 +108,7 @@
                 android:layout_width="18dp"
                 android:layout_height="18dp"
                 android:src="@drawable/ic_bike_check"
-                android:tint="@color/settings_accent"
+                app:tint="@color/settings_accent"
                 android:visibility="gone" />
         </LinearLayout>
         <LinearLayout

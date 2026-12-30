@@ -42,7 +42,7 @@ object ActivityUtil {
         val childHeightSpec: Int = if (lpHeight > 0) {
             View.MeasureSpec.makeMeasureSpec(lpHeight, View.MeasureSpec.EXACTLY)
         } else {
-            View.MeasureSpec.makeMeasureSpec(0, 0)
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
         }
         child.measure(childWidthSpec, childHeightSpec)
     }

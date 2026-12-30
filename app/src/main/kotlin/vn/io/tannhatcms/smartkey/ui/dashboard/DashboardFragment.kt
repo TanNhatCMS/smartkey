@@ -94,7 +94,7 @@ class DashboardFragment : Fragment() {
             MyApplication.getInstance().sendDataToBle(byteArrayOf(-91, 1, 7, 7))
         }
         root.findViewById<View>(R.id.borrow_car).setOnClickListener {
-            PwdDialog.Builder(context!!).create().show()
+            PwdDialog.Builder(requireContext()).create().show()
         }
         root.findViewById<View>(R.id.borrow_car).setOnLongClickListener { showPairDialog(); true }
         root.findViewById<View>(R.id.logo).setOnClickListener { showLogo() }
@@ -147,7 +147,7 @@ class DashboardFragment : Fragment() {
         auto_box!!.isChecked = MyApplication.getInstance().lenzeSwitch.isAutoOpenAndClose
         auto_box!!.setOnCheckedChangeListener { _, b ->
             if (!MyApplication.getInstance().lenzeSwitch.bleConnected!!) {
-                Toast.makeText(context, context!!.resources.getString(R.string.device_no_connect), Toast.LENGTH_SHORT)
+                Toast.makeText(context, requireContext().resources.getString(R.string.device_no_connect), Toast.LENGTH_SHORT)
                     .show()
                 auto_box!!.isChecked = !b
             } else {
@@ -398,11 +398,11 @@ class DashboardFragment : Fragment() {
 
     fun setAutoOpen() {
         if (MyApplication.getInstance().lenzeSwitch.bleConnected != true) {
-            Toast.makeText(context, context!!.resources.getString(R.string.device_no_connect), Toast.LENGTH_SHORT)
+            Toast.makeText(context, requireContext().resources.getString(R.string.device_no_connect), Toast.LENGTH_SHORT)
                 .show()
             auto_box!!.isChecked = MyApplication.getInstance().lenzeSwitch.isAutoOpenAndClose
         } else {
-            val sliderDialog = SliderDialog.Builder(context!!)
+            val sliderDialog = SliderDialog.Builder(requireContext())
                 .setOnValueChanged { isAuto, value1, value2 ->
                     if (!isAuto) {
                         auto_box!!.isChecked = false
@@ -433,7 +433,7 @@ class DashboardFragment : Fragment() {
     }
 
     fun setShakeOpen() {
-        val builder = MaterialAlertDialogBuilder(context!!)
+        val builder = MaterialAlertDialogBuilder(requireContext())
         builder.setTitle(R.string.shake_sensitivity_title)
         val cities = arrayOf(
             getString(R.string.shake_light),
@@ -455,22 +455,22 @@ class DashboardFragment : Fragment() {
     }
 
     fun showPairDialog() {
-        val pairDialog = PairDialog.Builder(context!!).create()
+        val pairDialog = PairDialog.Builder(requireContext()).create()
         pairDialog.show()
     }
 
     fun showLogo() {
-        val pwdDialog = LogoDialog.Builder(context!!).create()
+        val pwdDialog = LogoDialog.Builder(requireContext()).create()
         pwdDialog.show()
     }
 
     fun showName() {
-        val pwdDialog = NameDialog.Builder(context!!).create()
+        val pwdDialog = NameDialog.Builder(requireContext()).create()
         pwdDialog.show()
     }
 
     fun debugDialog() {
-        val pwdDialog = PwdDialogDebug.Builder(context!!).create()
+        val pwdDialog = PwdDialogDebug.Builder(requireContext()).create()
         pwdDialog.show()
     }
 
@@ -510,7 +510,8 @@ class DashboardFragment : Fragment() {
         @JvmStatic
         fun getVersionName(context: Context?): String? {
             return try {
-                val packageInfo = context!!.packageManager.getPackageInfo(context.packageName, 0)
+                val ctx = context ?: return null
+                val packageInfo = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
                 packageInfo.versionName
             } catch (e: Exception) {
                 e.printStackTrace()

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout
+    xmlns:app="http://schemas.android.com/apk/res-auto" xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:paddingLeft="8dp"
@@ -22,7 +23,7 @@
             android:layout_width="24dp"
             android:layout_height="24dp"
             android:src="@drawable/ic_set_bluetooth"
-            android:tint="@color/settings_accent" />
+            app:tint="@color/settings_accent" />
         <LinearLayout
             android:orientation="vertical"
             android:layout_width="0dp"
@@ -51,6 +52,6 @@
             android:layout_width="16dp"
             android:layout_height="16dp"
             android:src="@drawable/ic_set_chevron"
-            android:tint="@color/settings_subtitle" />
+            app:tint="@color/settings_subtitle" />
     </LinearLayout>
 </FrameLayout>
