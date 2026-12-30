@@ -1,6 +1,5 @@
 plugins {
     id 'com.android.library'
-    id 'org.jetbrains.kotlin.android'
 }
 
 // Vendored from https://github.com/yutils/Android-BluetoothKit (tag 1.4.2,
@@ -11,7 +10,7 @@ plugins {
 // BluetoothUtils#registerGlobalReceiver.
 android {
     namespace 'com.inuker.bluetooth.library'
-    compileSdk 36
+    compileSdk 37
 
     defaultConfig {
         minSdk 24
@@ -22,9 +21,7 @@ android {
         targetCompatibility JavaVersion.VERSION_1_8
     }
 
-    kotlinOptions {
-        jvmTarget = '1.8'
-    }
+    // AGP 9 dùng built-in Kotlin: jvmTarget mặc định lấy theo compileOptions.targetCompatibility.
 
     buildFeatures {
         aidl = true
@@ -33,5 +30,5 @@ android {
 
 dependencies {
     // ContextCompat.registerReceiver back-port of the RECEIVER_EXPORTED flag.
-    implementation 'androidx.core:core:1.13.1'
+    implementation 'androidx.core:core:1.20.0'
 }
