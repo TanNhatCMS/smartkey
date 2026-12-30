@@ -50,6 +50,8 @@ class AppService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var walkAwayMiss = 0
     private var walkAwayPolling = false
+    private val serviceStartTimeMs = System.currentTimeMillis()
+    private var lastNotifSignature: String? = null
 
 
     private val sensorEventListener = object : SensorEventListener {
@@ -182,6 +184,7 @@ class AppService : Service() {
             OLD_CHANNEL_IDS.forEach { nm.deleteNotificationChannel(it) }
         }
         val notif = buildNotification()
+        lastNotifSignature = currentNotifSignature()
         try {
             if (Build.VERSION.SDK_INT >= 29) {
                 startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
@@ -208,29 +211,40 @@ class AppService : Service() {
         }
     }
 
-    @Suppress("DEPRECATION")
-    private fun buildNotification(): Notification {
+    private fun notificationText(): String {
         val device = AppSetting.getInstance().bindDeviceName
         val bound = AppSetting.getInstance().bindMac.isNotEmpty()
-        val text = when {
+        return when {
             MyApplication.isConnected() -> getString(R.string.notif_connected, device)
             !bound -> getString(R.string.notif_unbound)
             else -> getString(R.string.notif_waiting, device)
         }
+    }
+
+    private fun notificationSmallIconRes(): Int = if (AppSetting.getInstance().isBikeWave()) {
+        R.drawable.ic_wave_notif
+    } else {
+        R.drawable.ic_notif_bike
+    }
+
+    private fun currentNotifSignature(): String =
+        "${notificationText()}|${notificationSmallIconRes()}"
+
+    @Suppress("DEPRECATION")
+    private fun buildNotification(): Notification {
+        val text = notificationText()
 
         // Small icon: Wave selected -> the bike PNG (Samsung OneUI renders the
         // colored bike; stock Android renders its alpha as a white silhouette).
-        val smallIconRes = if (AppSetting.getInstance().isBikeWave()) {
-            R.drawable.ic_wave_notif
-        } else {
-            R.drawable.ic_notif_bike
-        }
+        val smallIconRes = notificationSmallIconRes()
 
         // YouTube-Music-style: 3 icon-only control buttons via MediaStyle.
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(smallIconRes)
             .setContentTitle(getString(R.string.notif_title))
             .setContentText(text)
+            .setWhen(serviceStartTimeMs)
+            .setShowWhen(false)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_MAX)
@@ -287,6 +301,9 @@ class AppService : Service() {
     }
 
     private fun refreshNotification() {
+        val signature = currentNotifSignature()
+        if (signature == lastNotifSignature) return
+        lastNotifSignature = signature
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.notify(NOTIF_ID, buildNotification())
     }
