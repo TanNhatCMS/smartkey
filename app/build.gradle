@@ -82,7 +82,7 @@ dependencies {
     // BluetoothKit (inuker) vendored from GitHub tag 1.4.2 as a local module so
     // BroadcastReceiver registration can carry RECEIVER_EXPORTED on Android 14+.
     implementation project(':bluetooth-library')
-    androidTestImplementation 'androidx.test.ext:junit:1.1.5'
+    androidTestImplementation 'androidx.test.ext:junit:1.3.0'
     androidTestImplementation 'androidx.test.espresso:espresso-core:3.7.0'
     androidTestImplementation 'androidx.test:runner:1.7.0'
     androidTestImplementation 'androidx.test:rules:1.7.0'
