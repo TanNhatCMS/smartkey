@@ -11,4 +11,11 @@
     <color name="dialog_input_bg">#0D0E13</color>
     <color name="dialog_text">#FFFFFF</color>
     <color name="btn_text_on_accent">#0B0C10</color>
+    <color name="settings_icon_bg">#1F4DD0E1</color>
+    <color name="settings_danger">#F87171</color>
+    <color name="settings_danger_bg">#1FF87171</color>
+    <color name="settings_status_on">#22C55E</color>
+    <color name="settings_status_on_bg">#2422C55E</color>
+    <color name="settings_status_off">#94A3B8</color>
+    <color name="settings_status_off_bg">#1F94A3B8</color>
 </resources>

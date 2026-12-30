@@ -199,6 +199,9 @@ class DashboardFragment : Fragment() {
             }
             controlsRow.setOnClickListener { controlsCheck.toggle() }
         }
+
+        refreshVehicleHeader()
+        refreshSettingSummaries()
     }
 
     /** Swap the launcher icon to match the selected bike (Wave <-> default). */
@@ -298,8 +301,64 @@ class DashboardFragment : Fragment() {
     }
 
     private fun refreshBikePreview() {
-        val img = view?.findViewById<ImageView>(R.id.img_bike_preview) ?: return
-        applyBikeImageTo(img)
+        val root = view ?: rootView ?: return
+        root.findViewById<ImageView>(R.id.img_bike_preview)?.let { applyBikeImageTo(it) }
+        root.findViewById<ImageView>(R.id.img_header_bike)?.let { applyBikeImageTo(it) }
+    }
+
+    private fun refreshVehicleHeader() {
+        val root = view ?: rootView ?: return
+        val s = AppSetting.getInstance()
+        val app = MyApplication.getInstance()
+        val connected = app.lenzeSwitch.bleConnected == true
+        val mac = s.bindMac
+
+        root.findViewById<TextView>(R.id.tv_header_name)?.text =
+            s.bindDeviceName.ifBlank { getString(R.string.app_name) }
+        root.findViewById<TextView>(R.id.tv_header_mac)?.text =
+            mac.ifBlank { getString(R.string.device_no_connect) }
+
+        root.findViewById<TextView>(R.id.tv_header_status)?.apply {
+            text = getString(
+                if (connected) R.string.settings_status_connected
+                else R.string.settings_status_disconnected
+            )
+            setTextColor(
+                requireContext().getColor(
+                    if (connected) R.color.settings_status_on else R.color.settings_status_off
+                )
+            )
+            setBackgroundResource(
+                if (connected) R.drawable.bg_status_pill_on else R.drawable.bg_status_pill_off
+            )
+        }
+
+        root.findViewById<TextView>(R.id.tv_header_battery)?.apply {
+            if (connected && app.hasBattery && app.batteryV.isNotBlank()) {
+                text = "${app.batteryV}V • ${app.batteryLevel}%"
+                visibility = View.VISIBLE
+            } else {
+                visibility = View.GONE
+            }
+        }
+    }
+
+    private fun refreshSettingSummaries() {
+        val root = view ?: rootView ?: return
+        val sp = requireContext().getSharedPreferences("save", 0)
+        val mode = sp.getInt("themeMode", AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
+        val modeLabel = when (mode) {
+            AppCompatDelegate.MODE_NIGHT_YES -> getString(R.string.theme_dark)
+            AppCompatDelegate.MODE_NIGHT_NO -> getString(R.string.theme_light)
+            else -> getString(R.string.theme_system)
+        }
+        root.findViewById<TextView>(R.id.tv_theme_value)?.text = modeLabel
+
+        val s = AppSetting.getInstance()
+        root.findViewById<TextView>(R.id.tv_device_name_value)?.text =
+            s.bindDeviceName.ifBlank { getString(R.string.name_change2) }
+        root.findViewById<TextView>(R.id.tv_logo_value)?.text =
+            s.logoString.ifBlank { getString(R.string.logo_change2) }
     }
 
     private fun applyBikeImageTo(target: ImageView) {
@@ -502,6 +561,8 @@ class DashboardFragment : Fragment() {
     override fun onResume() {
         super.onResume()
         refreshBikePreview()
+        refreshVehicleHeader()
+        refreshSettingSummaries()
         MyApplication.getInstance().checkBluetooth()
         isStudyClick = false
     }
@@ -514,6 +575,13 @@ class DashboardFragment : Fragment() {
     @Subscribe(threadMode = ThreadMode.MAIN)
     fun onMessageEvent(event: MessageEvent) {
         when (event.eventType) {
+            vn.io.tannhatcms.smartkey.ble.EventType.BT_CONNECTED,
+            vn.io.tannhatcms.smartkey.ble.EventType.BT_DISCONNECTED,
+            vn.io.tannhatcms.smartkey.ble.EventType.BT_UI_CHANGED,
+            vn.io.tannhatcms.smartkey.ble.EventType.BT_BATTERY_GET -> {
+                refreshVehicleHeader()
+                refreshSettingSummaries()
+            }
             vn.io.tannhatcms.smartkey.ble.EventType.BT_CHANGE_PWD_SUCCEED ->
                 Toast.makeText(context, resources!!.getString(R.string.pw_modify_s_tips), Toast.LENGTH_SHORT).show()
             vn.io.tannhatcms.smartkey.ble.EventType.STUDY_SUCCEED ->

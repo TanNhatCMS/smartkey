@@ -225,4 +225,9 @@
     <string name="setting_device_controls">Device controls</string>
     <string name="setting_device_controls_sub">Add lock actions to Quick Settings Device Controls (Android 11+)</string>
     <string name="ctrl_lock_title">Lock / Unlock</string>
+    <string name="settings_section_diagnostics">DIAGNOSTICS &amp; ABOUT</string>
+    <string name="settings_status_connected">Connected</string>
+    <string name="settings_status_disconnected">Not connected</string>
+    <string name="study_key_sub">Pair a new physical key fob to the lock</string>
+    <string name="opt_sound_sub">Play audio feedback on lock and unlock</string>
 </resources>

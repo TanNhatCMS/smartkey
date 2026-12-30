@@ -201,4 +201,9 @@
     <string name="setting_device_controls">Điều khiển thiết bị</string>
     <string name="setting_device_controls_sub">Hiện nút khóa/xe trong mục Điều khiển thiết bị (Android 11+)</string>
     <string name="ctrl_lock_title">Khóa / Mở khóa</string>
+    <string name="settings_section_diagnostics">CHẨN ĐOÁN &amp; THÔNG TIN</string>
+    <string name="settings_status_connected">Đã kết nối</string>
+    <string name="settings_status_disconnected">Chưa kết nối</string>
+    <string name="study_key_sub">Đặt khóa vào chế độ học thêm chìa mới</string>
+    <string name="opt_sound_sub">Phát âm thanh phản hồi khi khóa/mở</string>
 </resources>
