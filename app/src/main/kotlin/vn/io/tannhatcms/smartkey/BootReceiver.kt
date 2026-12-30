@@ -3,6 +3,7 @@ package vn.io.tannhatcms.smartkey
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import androidx.core.content.ContextCompat
 import vn.io.tannhatcms.smartkey.log.AppLog
 
 /** After boot / app update: restarts the BLE service so the app reconnects to the bound device. */
@@ -19,7 +20,7 @@ class BootReceiver : BroadcastReceiver() {
             return // nothing bound yet
         }
         try {
-            context.startForegroundService(Intent(context, AppService::class.java))
+            ContextCompat.startForegroundService(context, Intent(context, AppService::class.java))
             AppLog.i("BootReceiver", "started AppService for auto reconnect ($action)")
         } catch (e: Exception) {
             // FGS start can be blocked by system policy; the persistent process
