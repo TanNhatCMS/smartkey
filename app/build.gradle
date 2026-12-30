@@ -71,13 +71,19 @@ androidComponents {
                 if (pkg.name == "package${buildType.capitalize()}") {
                     pkg.doLast {
                         def dir = apkDir.get().asFile
-                        dir.eachFileMatch(~/.*\.apk/) { apk ->
-                            if (apk.name != apkName) {
-                                def target = new File(dir, apkName)
-                                target.delete()
-                                apk.renameTo(target)
-                            }
+                    dir.eachFileMatch(~/.*\.apk/) { apk ->
+                        if (apk.name != apkName) {
+                            def target = new File(dir, apkName)
+                            target.delete()
+                            apk.renameTo(target)
                         }
+                    }
+                    // Keep output-metadata.json in sync with the renamed file.
+                    def meta = new File(dir, 'output-metadata.json')
+                    if (meta.exists()) {
+                        meta.setText(meta.text.replaceAll(
+                                '"outputFile": "[^"]*\\.apk"', "\"outputFile\": \"$apkName\""))
+                    }
                     }
                 }
             }
