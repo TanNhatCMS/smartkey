@@ -46,6 +46,13 @@ android {
         }
     }
 
+    packaging {
+        jniLibs {
+            // Giữ cách đóng gói native libs trước khi nâng AGP 9.
+            useLegacyPackaging = true
+        }
+    }
+
     buildFeatures {
         viewBinding true
         buildConfig true
