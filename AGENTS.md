@@ -37,8 +37,9 @@ Trên Windows (Git Bash) dùng `./gradlew`; PowerShell/cmd dùng `gradlew.bat`.
 
 ## CI / Phát hành
 
-- `.github/workflows/apk.yml` — **chỉ chạy thủ công** (`workflow_dispatch` hoặc AI: `gh workflow run apk.yml`). Quy trình: checkout + lấy keystore → build debug + release → bump version trong `version.properties` → commit `[skip ci]` + push main → tạo GitHub Release.
-- Lưu ý: bump chạy sau build nên APK mang version cũ, tag/release mang version mới.
+- `.github/workflows/apk.yml` — **chỉ chạy thủ công** (`workflow_dispatch` hoặc AI: `gh workflow run apk.yml`). Quy trình: checkout + lấy keystore → bump version trong `version.properties` → build debug + release → commit `[skip ci]` + push main → tạo GitHub Release (tag trên commit vừa bump).
+- Bump chạy **trước** build nên APK đính kèm mang đúng version của tag — cần thiết cho OTA (`AppUpdater` so tag release với `BuildConfig.VERSION_NAME`; nếu APK mang version cũ thì app sẽ hỏi cập nhật mãi).
+- OTA: `app/src/main/kotlin/vn/io/tannhatcms/smartkey/update/AppUpdater.kt` đọc release mới nhất của chính repo qua GitHub API; row "Cập nhật ứng dụng" trong Cài đặt; tag/release không prefix `v`.
 - `.github/workflows/test.yml` — chạy `connectedDebugAndroidTest` trên emulator API 34, auto theo push/PR lên `main`.
 
 ## Quy tắc đặt tên APK
