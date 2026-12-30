@@ -113,6 +113,22 @@ class MyApplication : Application() {
     private fun ByteArray.toHexString(): String =
         joinToString(" ") { String.format("%02X", it.toInt() and 0xFF) }
 
+    private fun ByteArray.toPrintableAscii(): String =
+        map { b ->
+            val c = b.toInt() and 0xFF
+            if (c in 0x20..0x7E) c.toChar() else '.'
+        }.joinToString("")
+
+    private fun formatKeyInfo(key: ByteArray): String {
+        if (key.size < 12) return key.toHexString()
+        val prefix = String(key, 0, 8, Charsets.US_ASCII)
+        val pwd = ((key[8].toLong() and 0xFF) shl 24) or
+            ((key[9].toLong() and 0xFF) shl 16) or
+            ((key[10].toLong() and 0xFF) shl 8) or
+            (key[11].toLong() and 0xFF)
+        return "$prefix/%06d [%s]".format(pwd, key.toHexString())
+    }
+
     private val mBleConnectStatusListener = object : BleConnectStatusListener() {
         override fun onConnectStatusChanged(mac: String, status: Int) {
             AppLog.i("BLE", "connect status=$status mac=$mac")
@@ -210,7 +226,7 @@ class MyApplication : Application() {
                 value[2] == (-1).toByte() && value[3] == (-1).toByte() && value[4] == (-1).toByte() &&
                 value[5] == (-1).toByte() && value[6] == (-1).toByte() && value[7] == (-1).toByte()
             ) {
-                BleLogStore.add("RX", value, BleLogStore.describe(value, "RX"))
+                BleLogStore.add(BleLogStore.DIR_RX, value, BleLogStore.describe(value, BleLogStore.DIR_RX))
                 getPwd()
             }
             if (value[0] != (-80).toByte() || value[1] != 4.toByte()) {
@@ -218,11 +234,9 @@ class MyApplication : Application() {
                     val level = value.getOrNull(4)?.toInt()?.and(0xFF) ?: 0
                     val batteryInt1 = value.getOrNull(2)?.toInt()?.and(0xFF) ?: 0
                     val batteryInt2 = value.getOrNull(3)?.toInt()?.and(0xFF) ?: 0
-                    AppLog.i(
-                        "BLE",
-                        "battery rx raw=${value.toHexString()} v=$batteryInt1.$batteryInt2 level=$level"
-                    )
-                    BleLogStore.add("RX", value, BleLogStore.describe(value, "RX"))
+                    val batteryDesc = BleLogStore.describe(value, BleLogStore.DIR_RX)
+                    AppLog.i("BLE", "pin nhận: $batteryDesc | raw=${value.toHexString()}")
+                    BleLogStore.add(BleLogStore.DIR_RX, value, batteryDesc)
                     batteryLevel = level
                     if (batteryInt1 > 0 || batteryInt2 > 0 || batteryLevel > 0) {
                         hasBattery = true
@@ -232,30 +246,32 @@ class MyApplication : Application() {
                     return
                 }
                 if (value[0] == (-79).toByte()) {
-                    AppLog.i("BLE", "battery B1 rx raw=${value.toHexString()}")
-                    BleLogStore.add("RX", value, BleLogStore.describe(value, "RX"))
+                    val batteryDesc = BleLogStore.describe(value, BleLogStore.DIR_RX)
+                    AppLog.i("BLE", "pin B1 nhận: $batteryDesc | raw=${value.toHexString()}")
+                    BleLogStore.add(BleLogStore.DIR_RX, value, batteryDesc)
                     return
                 }
                 val decode = BleAesUtils.decryptAES(value) ?: return
-                val desc = BleLogStore.describe(decode, "RX")
-                BleLogStore.add("RX", decode, desc)
-                AppLog.d("BLE", "rx ${decode.toHexString()} ($desc)")
+                val desc = BleLogStore.describe(decode, BleLogStore.DIR_RX)
+                BleLogStore.add(BleLogStore.DIR_RX, decode, desc)
+                AppLog.d("BLE", "nhận ${decode.toHexString()} ($desc)")
                 if (desc.contains("nghi sai key AES")) {
                     AppLog.w(
                         "BLE",
-                        "rx raw=${value.toHexString()} KEY=${BleAesUtils.KEY.toHexString()} KEY2=${BleAesUtils.KEY2.toHexString()}"
+                        "nhận raw=${value.toHexString()} ascii=\"${value.toPrintableAscii()}\" | KEY=${formatKeyInfo(BleAesUtils.KEY)} | KEY2=${formatKeyInfo(BleAesUtils.KEY2)}"
                     )
                 }
                 dealDeviceMessage(decode, desc.contains("nghi sai key AES"))
                 return
             }
-            BleLogStore.add("RX", value, BleLogStore.describe(value, "RX"))
+            val syncDesc = BleLogStore.describe(value, BleLogStore.DIR_RX)
+            BleLogStore.add(BleLogStore.DIR_RX, value, syncDesc)
             BleAesUtils.setNewKeyBytes(value[2], value[3], value[4], value[5])
             decryptErrorCount = 0
             pwdErrorNotified = false
             AppLog.i(
                 "BLE",
-                "pwd sync raw=${value.toHexString()} KEY=${BleAesUtils.KEY.toHexString()} KEY2=${BleAesUtils.KEY2.toHexString()}"
+                "$syncDesc | raw=${value.toHexString()} | KEY=${formatKeyInfo(BleAesUtils.KEY)} | KEY2=${formatKeyInfo(BleAesUtils.KEY2)}"
             )
             AppLog.i(
                 "BLE",
@@ -366,7 +382,7 @@ class MyApplication : Application() {
         AppSetting.getInstance().initValue()
         AppLog.i(
             "BLE",
-            "init AES KEY=${BleAesUtils.KEY.toHexString()} KEY2=${BleAesUtils.KEY2.toHexString()}"
+            "init AES KEY=${formatKeyInfo(BleAesUtils.KEY)} KEY2=${formatKeyInfo(BleAesUtils.KEY2)}"
         )
         bluetoothClient!!.registerBluetoothStateListener(mBluetoothStateListener)
         handler.postDelayed(runnable222, 2000L)
@@ -563,7 +579,7 @@ class MyApplication : Application() {
         AppLog.d("BLE", "getDeviceState")
         val ctrData = ByteArray(16)
         ctrData[0] = (-90).toByte()
-        BleLogStore.add("TX", ctrData, BleLogStore.describe(ctrData, "TX"))
+        BleLogStore.add(BleLogStore.DIR_TX, ctrData, BleLogStore.describe(ctrData, BleLogStore.DIR_TX))
         val enData = BleAesUtils.encryptAES(ctrData)
         bluetoothClient!!.write(
             AppSetting.getInstance().bindMac,
@@ -581,7 +597,7 @@ class MyApplication : Application() {
     fun getPwd() {
         AppLog.d("BLE", "getPwd")
         val ctrData = byteArrayOf((-80).toByte(), 0, 0)
-        BleLogStore.add("TX", ctrData, BleLogStore.describe(ctrData, "TX"))
+        BleLogStore.add(BleLogStore.DIR_TX, ctrData, BleLogStore.describe(ctrData, BleLogStore.DIR_TX))
         bluetoothClient!!.write(
             AppSetting.getInstance().bindMac,
             UUID.fromString("0000FFE0-0000-1000-8000-00805f9b34fb"),
@@ -620,12 +636,12 @@ class MyApplication : Application() {
         for (i in values.indices) {
             ctrData[i] = values[i]
         }
-        val txDesc = BleLogStore.describe(values, "TX")
-        BleLogStore.add("TX", values, txDesc)
+        val txDesc = BleLogStore.describe(values, BleLogStore.DIR_TX)
+        BleLogStore.add(BleLogStore.DIR_TX, values, txDesc)
         val enData = BleAesUtils.encryptAES(ctrData)
         AppLog.d(
             "BLE",
-            "tx ${ctrData.joinToString(" ") { String.format("%02X", it.toInt() and 0xFF) }}" +
+            "gửi ${ctrData.joinToString(" ") { String.format("%02X", it.toInt() and 0xFF) }}" +
                 " ($txDesc)"
         )
         if (enList.isEmpty()) {
@@ -663,7 +679,7 @@ class MyApplication : Application() {
         pwdErrorNotified = false
         AppLog.i(
             "BLE",
-            "local password synced -> KEY=${BleAesUtils.KEY.toHexString()} KEY2=${BleAesUtils.KEY2.toHexString()}"
+            "local password synced -> KEY=${formatKeyInfo(BleAesUtils.KEY)} KEY2=${formatKeyInfo(BleAesUtils.KEY2)}"
         )
         if (isConnected()) {
             getDeviceState()
@@ -769,6 +785,11 @@ class MyApplication : Application() {
                     AppLog.w("BLE", "device reported wrong password (0xA8)")
                     EventBus.getDefault().post(MessageEvent(EventType.BT_PWD_ERROR, null))
                 }
+            }
+            (-87).toByte() -> {
+                // Gói nhịp tim / keep-alive định kỳ 3s từ khóa (A9 01 <seq> <seq> ...).
+                decryptErrorCount = 0
+                pwdErrorNotified = false
             }
             else -> {
                 handleWrongPasswordSignal()

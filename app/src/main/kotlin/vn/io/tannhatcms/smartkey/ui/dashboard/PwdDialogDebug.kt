@@ -9,6 +9,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageButton
 import vn.io.tannhatcms.smartkey.R
 import vn.io.tannhatcms.smartkey.ui.debug.DebugActivity
 
@@ -38,6 +39,7 @@ class PwdDialogDebug internal constructor(context: Context) : Dialog(context) {
             cancleButton = mLayout.findViewById(R.id.button_cancel)
             confirmButton = mLayout.findViewById(R.id.button_confirm)
             editText1 = mLayout.findViewById(R.id.editText1)
+            PasswordToggleHelper.attach(editText1, mLayout.findViewById<ImageButton>(R.id.btn_toggle_pwd_1))
         }
 
         fun setTitle(text: String?): Builder = this

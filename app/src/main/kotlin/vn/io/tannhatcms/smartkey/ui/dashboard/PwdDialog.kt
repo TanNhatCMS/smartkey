@@ -8,6 +8,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.Toast
 import vn.io.tannhatcms.smartkey.R
 import vn.io.tannhatcms.smartkey.AppSetting
@@ -43,6 +44,8 @@ class PwdDialog internal constructor(context: Context) : Dialog(context) {
             confirmButton = mLayout.findViewById(R.id.button_confirm)
             editText1 = mLayout.findViewById(R.id.editText1)
             editText2 = mLayout.findViewById(R.id.editText2)
+            PasswordToggleHelper.attach(editText1, mLayout.findViewById<ImageButton>(R.id.btn_toggle_pwd_1))
+            PasswordToggleHelper.attach(editText2, mLayout.findViewById<ImageButton>(R.id.btn_toggle_pwd_2))
         }
 
         fun setTitle(text: String?): Builder = this
@@ -53,9 +56,13 @@ class PwdDialog internal constructor(context: Context) : Dialog(context) {
             cancleButton.setOnClickListener { mDialog.dismiss() }
             confirmButton.setOnClickListener {
                 if (MyApplication.getInstance().lenzeSwitch.bleConnected == true) {
+                    val oldPwd = editText1.text.toString().trim()
+                    val newPwd = editText2.text.toString().trim()
                     // Never log the password: AppLog persists to a shareable file.
-                    AppLog.d("PwdDialog", "new password entered, length=${editText2.text.length}")
-                    if (editText2.text.length != 6) {
+                    AppLog.d("PwdDialog", "new password entered, length=${newPwd.length}")
+                    if (oldPwd.length != 6 || !oldPwd.all { it.isDigit() } ||
+                        newPwd.length != 6 || !newPwd.all { it.isDigit() }
+                    ) {
                         Toast.makeText(
                             mLayout.context,
                             mLayout.context.resources.getString(R.string.pw_tips),
@@ -64,8 +71,8 @@ class PwdDialog internal constructor(context: Context) : Dialog(context) {
                         return@setOnClickListener
                     }
                     MyApplication.getInstance().setPassword(
-                        editText2.text.toString(),
-                        editText1.text.toString(),
+                        newPwd,
+                        oldPwd,
                         AppSetting.getInstance().password
                     )
                 } else {

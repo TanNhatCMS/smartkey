@@ -3,12 +3,18 @@ package vn.io.tannhatcms.smartkey.ble
 /** Ring buffer of BLE traffic between the app and the lock (TX/RX/SIM). */
 object BleLogStore {
 
+    const val DIR_TX = "Gửi"
+    const val DIR_RX = "Nhận"
+
     data class Entry(
         val time: Long,
-        val dir: String,   // "TX" | "RX" | "SIM"
+        val dir: String,   // "Gửi" | "Nhận" | "SIM"
         val hex: String,
         val note: String
     )
+
+    private fun isRx(dir: String): Boolean = dir == DIR_RX || dir == "RX"
+    private fun isTx(dir: String): Boolean = dir == DIR_TX || dir == "TX"
 
     private const val MAX = 300
     private val entries = ArrayDeque<Entry>()
@@ -51,8 +57,9 @@ object BleLogStore {
             (-92).toByte() -> describeAutoLockDistance(data)
             (-90).toByte() -> describeFullState(data, dir)
             (-88).toByte() -> "Cảnh báo: Sai mật khẩu"
+            (-87).toByte() -> describeKeepAlive(data)
             else -> {
-                if (dir == "RX" && data.size == 16) {
+                if (isRx(dir) && data.size == 16) {
                     "Không rõ 0x%02X (nghi sai key AES / chưa đồng bộ MK)".format(data[0])
                 } else {
                     "Dữ liệu 0x%02X".format(data[0])
@@ -85,7 +92,7 @@ object BleLogStore {
 
     private fun describeButton(data: ByteArray, dir: String): String {
         val cmd = data.getOrNull(2)?.toInt()?.and(0xFF) ?: return "Lệnh nút (thiếu byte)"
-        if (dir == "RX") {
+        if (isRx(dir)) {
             return when (cmd) {
                 1 -> "Phản hồi: Đã mở khóa"
                 2 -> "Phản hồi: Đã khóa xe"
@@ -112,7 +119,7 @@ object BleLogStore {
 
     private fun describeChangePwd(data: ByteArray, dir: String): String {
         val len = data.getOrNull(1)?.toInt()?.and(0xFF) ?: 0
-        if (dir != "RX" && len == 8 && data.size >= 10) {
+        if (!isRx(dir) && len == 8 && data.size >= 10) {
             val oldPwd = bytesToUint32(data[2], data[3], data[4], data[5])
             val newPwd = bytesToUint32(data[6], data[7], data[8], data[9])
             return "Đổi mật khẩu: %06d → %06d".format(oldPwd, newPwd)
@@ -121,7 +128,7 @@ object BleLogStore {
         return when (status) {
             1 -> "Phản hồi đổi mật khẩu: Thành công"
             0 -> "Phản hồi đổi mật khẩu: Thất bại"
-            else -> if (dir == "RX" && data.size == 16) {
+            else -> if (isRx(dir) && data.size == 16) {
                 "Không rõ 0xA5 (nghi sai key AES)"
             } else {
                 "Phản hồi đổi mật khẩu (mã=${status ?: "?"})"
@@ -131,12 +138,12 @@ object BleLogStore {
 
     private fun describeRename(data: ByteArray, dir: String): String {
         val len = data.getOrNull(1)?.toInt()?.and(0xFF) ?: 0
-        if (dir != "RX" && len in 1..13 && data.size >= 2 + len) {
+        if (!isRx(dir) && len in 1..13 && data.size >= 2 + len) {
             val name = String(data, 2, len, Charsets.UTF_8)
             return "Đổi tên thiết bị: \"$name\""
         }
         val status = data.getOrNull(2)?.toInt()?.and(0xFF)
-        val hasTrailingGarbage = dir == "RX" && data.size == 16 &&
+        val hasTrailingGarbage = isRx(dir) && data.size == 16 &&
             (3 until 16).any { data[it] != 0.toByte() }
         if (hasTrailingGarbage || (status != 0 && status != 1)) {
             return "Không rõ 0xA2 (nghi sai key AES)"
@@ -161,7 +168,7 @@ object BleLogStore {
     }
 
     private fun describeFullState(data: ByteArray, dir: String): String {
-        if (dir == "TX" || (data.size >= 3 && data[1] == 0.toByte() && data[2] == 0.toByte())) {
+        if (isTx(dir) || (data.size >= 3 && data[1] == 0.toByte() && data[2] == 0.toByte())) {
             return "Hỏi trạng thái xe"
         }
         if (data.size < 10) return "Trạng thái đầy đủ"
@@ -210,6 +217,15 @@ object BleLogStore {
             parts.add("KC mở=$openDist/khóa=$closeDist")
         }
         return if (parts.isEmpty()) "Trạng thái đầy đủ" else "Trạng thái: ${parts.joinToString(" | ")}"
+    }
+
+    private fun describeKeepAlive(data: ByteArray): String {
+        val seq = data.getOrNull(2)?.toInt()?.and(0xFF)
+        return if (seq != null && data.size >= 4 && data[2] == data[3]) {
+            "Nhịp tim / Keep-alive (seq=$seq)"
+        } else {
+            "Nhịp tim / Keep-alive 0xA9"
+        }
     }
 
     private fun bytesToUint32(b0: Byte, b1: Byte, b2: Byte, b3: Byte): Long {
