@@ -179,6 +179,8 @@ class BluetoothClient(context: Context?) : IBluetoothClient {
         return BluetoothUtils.isBluetoothEnabled()
     }
 
+    @Deprecated("Use BluetoothAdapter.ACTION_REQUEST_ENABLE from an Activity")
+    @Suppress("DEPRECATION")
     fun openBluetooth(): Boolean {
         return BluetoothUtils.openBluetooth()
     }
