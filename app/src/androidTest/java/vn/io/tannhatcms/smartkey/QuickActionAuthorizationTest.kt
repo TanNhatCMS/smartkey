@@ -1,0 +1,114 @@
+package vn.io.tannhatcms.smartkey
+
+import android.content.Intent
+import android.net.Uri
+import android.service.controls.actions.CommandAction
+import android.service.controls.actions.ControlAction
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import vn.io.tannhatcms.smartkey.ble.MyApplication
+import java.util.concurrent.atomic.AtomicInteger
+
+/** No BLE writes or real device connection are needed for these tests. */
+@RunWith(AndroidJUnit4::class)
+class QuickActionAuthorizationTest {
+
+    private val target = "fixture-bike-a"
+    private val other = "fixture-bike-b"
+
+    private fun request(
+        cmd: Int = MyApplication.CMD_LOCK,
+        biometric: Boolean = false
+    ) = QuickActionAuthorization(cmd, target, biometric)
+
+    @Test
+    fun commandRequiresExplicitConfirmationAndIsOneShot() {
+        val unconfirmed = request()
+        assertFalse(unconfirmed.consume(target, true, true, false))
+        val confirmed = request()
+        confirmed.confirm()
+        assertTrue(confirmed.consume(target, true, true, false))
+        assertFalse(confirmed.consume(target, true, true, false))
+    }
+
+    @Test
+    fun cancelNeverPermitsLaterExecution() {
+        val action = request()
+        action.confirm()
+        action.cancel()
+        action.authenticate()
+        assertFalse(action.consume(target, true, true, false))
+    }
+
+    @Test
+    fun rechecksChangedTargetLockStateAndConnection() {
+        for ((mac, unlocked, connected) in listOf(
+            Triple(other, true, true),
+            Triple(target, false, true),
+            Triple(target, true, false)
+        )) {
+            val action = request()
+            action.confirm()
+            assertFalse(action.consume(mac, unlocked, connected, false))
+        }
+    }
+
+    @Test
+    fun biometricPolicyAppliesToEngineAndPowerAndIsRechecked() {
+        for (cmd in listOf(MyApplication.CMD_ENGINE, MyApplication.CMD_POWER)) {
+            val noAuth = request(cmd, biometric = true)
+            noAuth.confirm()
+            assertFalse(noAuth.consume(target, true, true, false))
+
+            val newlyEnabled = request(cmd, biometric = false)
+            newlyEnabled.confirm()
+            assertFalse(newlyEnabled.consume(target, true, true, true))
+
+            val authenticated = request(cmd, biometric = true)
+            authenticated.confirm()
+            authenticated.authenticate()
+            assertTrue(authenticated.consume(target, true, true, true))
+        }
+    }
+
+    @Test
+    fun legitimateShortcutAndDeepLinkResolveTheSameAction() {
+        val cmd = MyApplication.CMD_FIND
+        val shortcut = Intent(QuickActionActivity.ACTION_QUICK_ACTION).putExtra("cmd", cmd)
+        val deepLink = Intent(Intent.ACTION_VIEW, Uri.parse("smartkey://action/find"))
+        val voice = Intent(Intent.ACTION_VIEW).putExtra("feature", "Tìm xe")
+        assertEquals(cmd, QuickActionActivity.resolveCommand(shortcut))
+        assertEquals(cmd, QuickActionActivity.resolveCommand(deepLink))
+        assertEquals(cmd, QuickActionActivity.resolveCommand(voice))
+        assertEquals(-1, QuickActionActivity.resolveCommand(Intent()))
+        assertEquals(-1, QuickActionActivity.resolveCommand(Intent(Intent.ACTION_VIEW)))
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 31)
+    fun widgetUsesImmutableActivityPendingIntent() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val pending = QuickActionActivity.pendingIntent(context, MyApplication.CMD_FIND, 9000)
+        try {
+            assertTrue(pending.isImmutable)
+            assertTrue(pending.isActivity)
+        } finally {
+            pending.cancel()
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 30)
+    fun controlsCannotReportSuccessOrDispatchWithoutActivityConfirmation() {
+        val service = SmartKeyControlsService()
+        val result = AtomicInteger(-1)
+        service.performControlAction("ctrl_lock", CommandAction("ctrl_lock")) { result.set(it) }
+        assertEquals(ControlAction.RESPONSE_FAIL, result.get())
+    }
+}

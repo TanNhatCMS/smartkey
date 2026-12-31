@@ -1,92 +1,229 @@
 package vn.io.tannhatcms.smartkey
 
+import android.app.AlertDialog
+import android.app.KeyguardManager
+import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.MotionEvent
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
 import vn.io.tannhatcms.smartkey.ble.MyApplication
 import vn.io.tannhatcms.smartkey.log.AppLog
 import java.text.Normalizer
 import java.util.Locale
 
 /**
- * Invisible trampoline for app shortcuts, notification actions, deep links
- * (`smartkey://action/<cmd>`) and Google Assistant / Gemini App Actions
- * (`actions.intent.OPEN_APP_FEATURE`).
+ * User-visible confirmation for shortcuts, notifications, widgets,
+ * Device Controls, deep links and voice actions. The incoming intent is
+ * merely a request, never authorization to operate the bound device.
  */
 class QuickActionActivity : FragmentActivity() {
 
+    private var authorization: QuickActionAuthorization? = null
+    private var confirmation: AlertDialog? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+
+        // A recreated Activity must not repeat, or inherit authorization for,
+        // a previously displayed request.
+        if (savedInstanceState != null) {
+            finish()
+            return
+        }
+
         val cmd = resolveCommand(intent)
-        if (cmd < 0 || !MyApplication.isCreated) {
-            AppLog.w("QuickAction", "ignored intent data=${intent?.data} feature=${intent?.getStringExtra("feature")}")
+        if (cmd !in MyApplication.CMD_UNLOCK..MyApplication.CMD_ENGINE || !MyApplication.isCreated) {
+            AppLog.w("QuickAction", "ignored invalid request")
             finish()
             return
         }
-        if (!MyApplication.isConnected()) {
-            MyApplication.getInstance().checkBluetooth()
-            Toast.makeText(this, R.string.device_no_connect, Toast.LENGTH_SHORT).show()
-            finish()
+
+        val setting = AppSetting.getInstance()
+        if (!isDeviceUnlocked() || setting.bindMac.isBlank() || !isBoundDeviceConnected()) {
+            unavailable()
             return
         }
-        if (cmd == MyApplication.CMD_ENGINE && AppSetting.getInstance().isBiometricOn) {
-            promptBiometricEngine()
-            return
-        }
-        executeCommand(cmd)
+
+        val request = QuickActionAuthorization(cmd, setting.bindMac, setting.isBiometricOn)
+        authorization = request
+
+        confirmation = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle(commandLabel(cmd))
+            .setMessage(getString(R.string.quick_action_confirm_device, setting.bindDeviceName))
+            .setNegativeButton(R.string.button_cancle) { _, _ -> cancelAndFinish() }
+            .setPositiveButton(R.string.button_confirm) { _, _ ->
+                request.confirm()
+                if (request.requiresBiometric(AppSetting.getInstance().isBiometricOn)) {
+                    promptBiometric(cmd, request)
+                } else {
+                    executeConfirmedCommand(cmd, request)
+                }
+            }
+            .setOnCancelListener { cancelAndFinish() }
+            .create().also { dialog ->
+                dialog.show()
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).apply {
+                    filterTouchesWhenObscured = true
+                    setOnTouchListener { _, event ->
+                        event.flags and MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED != 0
+                    }
+                }
+            }
+    }
+
+    private fun isDeviceUnlocked(): Boolean =
+        getSystemService(KeyguardManager::class.java)?.let {
+            !it.isDeviceLocked && !it.isKeyguardLocked
+        } == true
+
+    private fun isBoundDeviceConnected(): Boolean = try {
+        MyApplication.isCreated && MyApplication.isConnected()
+    } catch (e: RuntimeException) {
+        false
+    }
+
+    private fun unavailable() {
+        Toast.makeText(this, R.string.quick_action_unavailable, Toast.LENGTH_SHORT).show()
+        cancelAndFinish()
+    }
+
+    private fun cancelAndFinish() {
+        authorization?.cancel()
         finish()
     }
 
-    private fun executeCommand(cmd: Int) {
-        AppLog.i("QuickAction", "execute cmd=$cmd")
-        MyApplication.getInstance().sendQuickCommand(cmd)
-        Toast.makeText(this, R.string.quick_action_sent, Toast.LENGTH_SHORT).show()
+    override fun onStop() {
+        super.onStop()
+        // Confirmation is not transferable to a background/relaunched screen.
+        authorization?.cancel()
+        finish()
     }
 
-    private fun promptBiometricEngine() {
+    override fun onDestroy() {
+        authorization?.cancel()
+        confirmation?.dismiss()
+        confirmation = null
+        super.onDestroy()
+    }
+
+    private fun executeConfirmedCommand(cmd: Int, request: QuickActionAuthorization) {
+        if (isFinishing || isDestroyed || authorization !== request ||
+            !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) || !MyApplication.isCreated
+        ) {
+            cancelAndFinish()
+            return
+        }
+        val setting = AppSetting.getInstance()
+        if (!request.consume(setting.bindMac, isDeviceUnlocked(), isBoundDeviceConnected(), setting.isBiometricOn)) {
+            unavailable()
+            return
+        }
+        try {
+            MyApplication.getInstance().sendQuickCommand(cmd)
+        } catch (e: RuntimeException) {
+            unavailable()
+            return
+        }
+        // The BLE API returns before device acknowledgement. Never claim that
+        // the vehicle performed the requested action here.
+        Toast.makeText(this, R.string.quick_action_requested, Toast.LENGTH_SHORT).show()
+        finish()
+    }
+
+    private fun promptBiometric(cmd: Int, request: QuickActionAuthorization) {
         val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(getString(R.string.biometric_title))
+            .setTitle(getString(commandLabel(cmd)))
             .setSubtitle(getString(R.string.biometric_subtitle))
             .setNegativeButtonText(getString(R.string.button_cancle))
             .build()
-        BiometricPrompt(
-            this,
-            ContextCompat.getMainExecutor(this),
-            object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                    executeCommand(MyApplication.CMD_ENGINE)
-                    finish()
-                }
+        try {
+            BiometricPrompt(
+                this,
+                ContextCompat.getMainExecutor(this),
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                        request.authenticate()
+                        executeConfirmedCommand(cmd, request)
+                    }
 
-                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                    Toast.makeText(this@QuickActionActivity, errString, Toast.LENGTH_SHORT).show()
-                    finish()
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                        if (!isFinishing) {
+                            Toast.makeText(this@QuickActionActivity, errString, Toast.LENGTH_SHORT).show()
+                        }
+                        cancelAndFinish()
+                    }
                 }
-            }
-        ).authenticate(info)
+            ).authenticate(info)
+        } catch (e: RuntimeException) {
+            AppLog.w("QuickAction", "authentication could not start")
+            unavailable()
+        }
     }
 
     companion object {
+        internal const val ACTION_QUICK_ACTION = "vn.io.tannhatcms.smartkey.QUICK_ACTION"
+
+        internal fun pendingIntent(context: Context, cmd: Int, requestCode: Int): PendingIntent =
+            PendingIntent.getActivity(
+                context,
+                requestCode,
+                Intent(context, QuickActionActivity::class.java)
+                    .setAction(ACTION_QUICK_ACTION)
+                    .putExtra("cmd", cmd)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+        private fun commandLabel(cmd: Int): Int = when (cmd) {
+            MyApplication.CMD_LOCK -> R.string.shortcut_lock
+            MyApplication.CMD_UNLOCK -> R.string.shortcut_unlock
+            MyApplication.CMD_FIND -> R.string.shortcut_find
+            MyApplication.CMD_MUTE -> R.string.widget_mute
+            MyApplication.CMD_POWER -> R.string.shortcut_power
+            MyApplication.CMD_ENGINE -> R.string.shortcut_engine
+            else -> R.string.app_name
+        }
+
+        @Suppress("DEPRECATION")
         internal fun resolveCommand(intent: Intent?): Int {
-            if (intent == null) return -1
-            val intExtra = intent.getIntExtra("cmd", -1)
-            if (intExtra in 1..6) return intExtra
-            intent.getStringExtra("cmd")?.toIntOrNull()?.let {
-                if (it in 1..6) return it
+            if (intent == null ||
+                (intent.action != ACTION_QUICK_ACTION && intent.action != Intent.ACTION_VIEW)
+            ) return -1
+
+            return try {
+                val candidates = mutableListOf<Int>()
+                if (intent.hasExtra("cmd")) {
+                    val raw = intent.extras?.get("cmd")
+                    val cmd = when (raw) {
+                        is Int -> raw
+                        is String -> raw.toIntOrNull()
+                        else -> null
+                    } ?: return -1
+                    if (cmd !in MyApplication.CMD_UNLOCK..MyApplication.CMD_ENGINE) return -1
+                    candidates.add(cmd)
+                }
+                intent.data?.let { uri ->
+                    if (uri.scheme != "smartkey" || uri.host != "action" ||
+                        uri.pathSegments.size != 1
+                    ) return -1
+                    candidates.add(matchKeyword(uri.pathSegments.single()) ?: return -1)
+                }
+                if (intent.hasExtra("feature")) {
+                    val feature = intent.getStringExtra("feature") ?: return -1
+                    candidates.add(matchKeyword(feature) ?: return -1)
+                }
+                candidates.distinct().singleOrNull() ?: -1
+            } catch (e: RuntimeException) {
+                -1
             }
-            val slug = intent.data?.lastPathSegment
-                ?: intent.data?.host?.takeUnless { it == "action" }
-            if (!slug.isNullOrBlank()) {
-                matchKeyword(slug)?.let { return it }
-            }
-            val feature = intent.getStringExtra("feature")
-            if (!feature.isNullOrBlank()) {
-                matchKeyword(feature)?.let { return it }
-            }
-            return -1
         }
 
         private fun matchKeyword(raw: String): Int? {
@@ -96,20 +233,15 @@ class QuickActionActivity : FragmentActivity() {
                 .replace('Đ', 'd')
                 .lowercase(Locale.ROOT)
                 .trim()
-            return when {
-                norm.contains("mo khoa") || norm.contains("mokhoa") || norm.contains("unlock") ->
-                    MyApplication.CMD_UNLOCK
-                norm.contains("khoa") || norm.contains("lock") ->
-                    MyApplication.CMD_LOCK
-                norm.contains("tim") || norm.contains("find") ->
-                    MyApplication.CMD_FIND
-                norm.contains("tat tieng") || norm.contains("tattieng") || norm.contains("mute") || norm.contains("silent") ->
-                    MyApplication.CMD_MUTE
-                norm.contains("mo nguon") || norm.contains("monguon") || norm.contains("power") || norm.contains("acc") ->
-                    MyApplication.CMD_POWER
-                norm.contains("no may") || norm.contains("nomay") || norm.contains("khoi dong") ||
-                    norm.contains("de may") || norm.contains("start") || norm.contains("engine") ->
-                    MyApplication.CMD_ENGINE
+            // Match complete names rather than interpreting arbitrary sentences.
+            return when (norm) {
+                "mo khoa", "mokhoa", "mo khoa xe", "unlock", "unlock bike" -> MyApplication.CMD_UNLOCK
+                "khoa", "khoa xe", "lock", "lock bike" -> MyApplication.CMD_LOCK
+                "tim", "tim xe", "find", "find bike", "find car" -> MyApplication.CMD_FIND
+                "tat tieng", "tattieng", "mute", "silent" -> MyApplication.CMD_MUTE
+                "mo nguon", "monguon", "bat khoa", "power", "power on", "acc" -> MyApplication.CMD_POWER
+                "no may", "nomay", "khoi dong", "de may", "start", "engine", "start engine",
+                "engine start" -> MyApplication.CMD_ENGINE
                 else -> null
             }
         }

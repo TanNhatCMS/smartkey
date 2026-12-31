@@ -363,15 +363,8 @@ class AppService : Service() {
         }.start()
     }
 
-    private fun actionIntent(cmd: Int, requestCode: Int): PendingIntent {
-        val intent = Intent(this, NotificationActionReceiver::class.java)
-        intent.action = "vn.io.tannhatcms.smartkey.NOTIF_ACTION"
-        intent.putExtra("cmd", cmd)
-        return PendingIntent.getBroadcast(
-            this, requestCode, intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-    }
+    private fun actionIntent(cmd: Int, requestCode: Int): PendingIntent =
+        QuickActionActivity.pendingIntent(this, cmd, requestCode + 1000)
 
     companion object {
         private const val CHANNEL_ID = "bdb_ble_service_v3"

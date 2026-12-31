@@ -1,12 +1,12 @@
 package vn.io.tannhatcms.smartkey.widget
 
-import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
+import vn.io.tannhatcms.smartkey.QuickActionActivity
 import vn.io.tannhatcms.smartkey.R
 import vn.io.tannhatcms.smartkey.ble.MyApplication
 import vn.io.tannhatcms.smartkey.log.AppLog
@@ -57,38 +57,32 @@ class CarWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        private fun pending(context: Context, action: String, code: Int): PendingIntent {
-            val intent = Intent(context, CarWidgetProvider::class.java).setAction(action)
-            return PendingIntent.getBroadcast(
-                context, code, intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-        }
-
         @JvmStatic
         fun updateWidget(context: Context, manager: AppWidgetManager, appWidgetId: Int) {
             val views = RemoteViews(context.packageName, R.layout.widget_car_control)
             val app = if (MyApplication.isCreated) MyApplication.getInstance() else null
-            val sw = app?.lenzeSwitch
+            // Never display disconnected data as a real device status.
+            val sw = if (MyApplication.isConnected()) app?.lenzeSwitch else null
+            val unknown = context.getString(R.string.widget_status_unknown)
 
             val ble = context.getString(
                 if (sw?.bleConnected == true) R.string.widget_ble_short_connected
                 else R.string.widget_ble_short
             )
-            val lock = context.getString(
-                if (sw?.isLocked == true) R.string.widget_status_lock_on
+            val lock = if (sw == null) unknown else context.getString(
+                if (sw.isLocked) R.string.widget_status_lock_on
                 else R.string.widget_status_lock_off
             )
-            val acc = context.getString(
-                if (sw?.isAccIsOn == true) R.string.widget_status_acc_on
+            val acc = if (sw == null) unknown else context.getString(
+                if (sw.isAccIsOn) R.string.widget_status_acc_on
                 else R.string.widget_status_acc_off
             )
-            val engine = context.getString(
-                if (sw?.isCarWoring == true) R.string.widget_status_engine_on
+            val engine = if (sw == null) unknown else context.getString(
+                if (sw.isCarWoring) R.string.widget_status_engine_on
                 else R.string.widget_status_engine_off
             )
-            val mode = context.getString(
-                if (sw?.isAutoOpenAndClose == true) R.string.widget_status_mode_auto
+            val mode = if (sw == null) unknown else context.getString(
+                if (sw.isAutoOpenAndClose) R.string.widget_status_mode_auto
                 else R.string.widget_status_mode_manual
             )
 
@@ -98,12 +92,12 @@ class CarWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.widget_state_engine, engine)
             views.setTextViewText(R.id.widget_state_mode, mode)
 
-            views.setOnClickPendingIntent(R.id.widget_btn_lock, pending(context, ACTION_LOCK, 10))
-            views.setOnClickPendingIntent(R.id.widget_btn_unlock, pending(context, ACTION_UNLOCK, 11))
-            views.setOnClickPendingIntent(R.id.widget_btn_find, pending(context, ACTION_FIND, 12))
-            views.setOnClickPendingIntent(R.id.widget_btn_mute, pending(context, ACTION_MUTE, 13))
-            views.setOnClickPendingIntent(R.id.widget_btn_start, pending(context, ACTION_START, 14))
-            views.setOnClickPendingIntent(R.id.widget_btn_power, pending(context, ACTION_POWER, 15))
+            views.setOnClickPendingIntent(R.id.widget_btn_lock, QuickActionActivity.pendingIntent(context, MyApplication.CMD_LOCK, 10))
+            views.setOnClickPendingIntent(R.id.widget_btn_unlock, QuickActionActivity.pendingIntent(context, MyApplication.CMD_UNLOCK, 11))
+            views.setOnClickPendingIntent(R.id.widget_btn_find, QuickActionActivity.pendingIntent(context, MyApplication.CMD_FIND, 12))
+            views.setOnClickPendingIntent(R.id.widget_btn_mute, QuickActionActivity.pendingIntent(context, MyApplication.CMD_MUTE, 13))
+            views.setOnClickPendingIntent(R.id.widget_btn_start, QuickActionActivity.pendingIntent(context, MyApplication.CMD_ENGINE, 14))
+            views.setOnClickPendingIntent(R.id.widget_btn_power, QuickActionActivity.pendingIntent(context, MyApplication.CMD_POWER, 15))
 
             try {
                 manager.updateAppWidget(appWidgetId, views)
