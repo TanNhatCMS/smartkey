@@ -995,12 +995,8 @@ class MyApplication : Application() {
                 if (reportedAcc != ConfirmedSwitchState.UNKNOWN) {
                     lenzeSwitch.isAccIsOn = reportedAcc == ConfirmedSwitchState.ON
                 }
-                // Byte 4 is unused on motorcycles; preserve protocol offsets.
-                if (deviceMessages[5] == 2.toByte()) {
-                    lenzeSwitch.isShefang = true
-                } else if (deviceMessages[5] == 1.toByte()) {
-                    lenzeSwitch.isShefang = false
-                }
+                // Byte 4 is reserved and byte 5 has no verified motorcycle
+                // meaning. Do not infer doors or an anti-theft state from them.
                 reportedEngine = ConfirmedSwitchState.fromStatus(deviceMessages[6])
                 if (deviceMessages[6] == 2.toByte()) {
                     lenzeSwitch.isCarWoring = true

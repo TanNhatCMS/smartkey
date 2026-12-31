@@ -341,8 +341,6 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
             contentDescription = powerLabel
             alpha = if (displayedPowerCommand == null) 0.5f else 1f
         }
-        (root.findViewById<View>(R.id.state5) as TextView).text =
-            getString(if (mySwitch.isShefang) R.string.state_armed else R.string.state_disarmed)
         (root.findViewById<View>(R.id.state6) as TextView).text =
             getString(when (app.confirmedEngineState()) {
                 ConfirmedSwitchState.ON -> R.string.state_engine_running
@@ -361,7 +359,7 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
         titleText.text = AppSetting.getInstance().logoString
             .ifEmpty { root.context.getString(R.string.app_name) }
         if (!app.hasDeviceState || app.activeConnectionToken() == null) {
-            for (id in intArrayOf(R.id.state2, R.id.state3, R.id.state5, R.id.state6, R.id.state7)) {
+            for (id in intArrayOf(R.id.state2, R.id.state3, R.id.state6, R.id.state7)) {
                 root.findViewById<View>(id).visibility = View.GONE
             }
             (root.findViewById<View>(R.id.iv_car_bg) as ImageView).setImageResource(R.drawable.car_bg1)
@@ -495,7 +493,7 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
             if (isMotoCar && MyApplication.getInstance().hasDeviceState && MyApplication.isConnected()) {
                 AppLog.d("Home", "long press: moto_car")
                 val root = rootView ?: return@postDelayed
-                for (id in intArrayOf(R.id.state2, R.id.state3, R.id.state5, R.id.state6, R.id.state7)) {
+                for (id in intArrayOf(R.id.state2, R.id.state3, R.id.state6, R.id.state7)) {
                     root.findViewById<View>(id).visibility = View.VISIBLE
                 }
             }

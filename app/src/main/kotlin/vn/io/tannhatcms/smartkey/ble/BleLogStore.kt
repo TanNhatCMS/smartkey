@@ -93,7 +93,7 @@ object BleLogStore {
             op == 0xB1 && isTx(dir) && sub == 0 && data.drop(2).all { it == 0.toByte() } -> prefix(2)
             op == 0xA6 && isTx(dir) && sub == 0 && data.drop(2).all { it == 0.toByte() } -> prefix(2)
             op == 0xA6 && isRx(dir) && data.size >= 10 && !describeFullState(data, dir).contains("Không rõ") &&
-                data[2].toInt() in 1..2 && data[3].toInt() in 0..2 -> prefix(10, setOf(4))
+                data[2].toInt() in 1..2 && data[3].toInt() in 0..2 -> prefix(10, if (data[5].toInt() in 0..2) setOf(4) else setOf(4, 5))
             // Button/status frames can show only validated non-credential fields.
             op == 0xA5 && sub == 1 && data.size >= 4 &&
                 data[2] == data[3] && data[2].toInt() in listOf(1, 2, 3, 4, 5, 6, 17, 18, 19, 20, 22) &&
@@ -228,7 +228,7 @@ object BleLogStore {
         if (data.size < 4) return "Cài khoảng cách PKE"
         val openDist = data[2].toInt() and 0xFF
         val closeDist = data[3].toInt() and 0xFF
-        return "Cài khoảng cách PKE: Mở=$openDist, Khóa=$closeDist"
+        return "Cài mức PKE: Mở=$openDist, Khóa=$closeDist"
     }
 
     private fun describeFullState(data: ByteArray, dir: String): String {
@@ -238,14 +238,13 @@ object BleLogStore {
         if (data.size < 10) return "Trạng thái đầy đủ"
         val lock = data[2].toInt() and 0xFF
         val acc = data[3].toInt() and 0xFF
-        val alarm = data[5].toInt() and 0xFF
         val engine = data[6].toInt() and 0xFF
         val auto = data[7].toInt() and 0xFF
         val openDist = data[8].toInt() and 0xFF
         val closeDist = data[9].toInt() and 0xFF
 
         val valid = (lock in 0..2) && (acc in 0..2) &&
-            (alarm in 0..2) && (engine in 0..3) && (auto in 0..2)
+            (engine in 0..3) && (auto in 0..2)
         if (!valid) {
             return "Không rõ 0xA6 (nghi sai key AES)"
         }
@@ -259,10 +258,6 @@ object BleLogStore {
             1 -> parts.add("ACC tắt")
             2 -> parts.add("ACC bật")
         }
-        when (alarm) {
-            1 -> parts.add("Chống trộm tắt")
-            2 -> parts.add("Chống trộm bật")
-        }
         when (engine) {
             1 -> parts.add("Máy tắt")
             2 -> parts.add("Đang nổ máy")
@@ -272,8 +267,8 @@ object BleLogStore {
             1 -> parts.add("PKE bật")
             2 -> parts.add("PKE tắt")
         }
-        if (openDist > 0 || closeDist > 0) {
-            parts.add("KC mở=$openDist/khóa=$closeDist")
+        if (openDist in 0..9 && closeDist in 0..9) {
+            parts.add("Mức PKE mở=$openDist, khóa=$closeDist")
         }
         return if (parts.isEmpty()) "Trạng thái đầy đủ" else "Trạng thái: ${parts.joinToString(" | ")}"
     }

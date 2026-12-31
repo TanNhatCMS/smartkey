@@ -70,6 +70,32 @@ class DiagnosticsSafetyTest {
     }
 
     @Test
+    fun motorcycleStatusNeverClaimsDoorsOrAntiTheftAndLabelsPkeLevels() {
+        // Synthetic status only; the unknown motorcycle field is not interpreted.
+        val status = ByteArray(16)
+        status[0] = 0xA6.toByte()
+        status[1] = 8
+        status[2] = 2
+        status[3] = 1
+        status[4] = 1
+        status[5] = 1
+        status[6] = 1
+        status[7] = 1
+        status[8] = 0
+        status[9] = 9
+        val note = BleLogStore.describe(status, BleLogStore.DIR_RX)
+        assertTrue(note.contains("Đang khóa"))
+        assertTrue(note.contains("ACC tắt"))
+        assertTrue(note.contains("Mức PKE mở=0, khóa=9"))
+        assertFalse(note.contains("Cửa"))
+        assertFalse(note.contains("Chống trộm"))
+        status[5] = 0x7F
+        val unverified = BleLogStore.describe(status, BleLogStore.DIR_RX)
+        assertTrue(unverified.contains("Đang khóa"))
+        assertFalse(unverified.contains("Chống trộm"))
+    }
+
+    @Test
     fun heartbeatsHaveSeparateBoundedHistoryAndDoNotEvictOtherLogs() {
         BleLogStore.clear()
         try {

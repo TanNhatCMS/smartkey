@@ -7,7 +7,6 @@ class LenzeSwitch {
     var isAutoOpenAndClose: Boolean = false
     var autoOpenDistance: Int = 3
     var isAccIsOn: Boolean = false
-    var isShefang: Boolean = false
     var isCarWoring: Boolean = false
     var autoCloseDistance: Int = 5
     var deviceVoltage: Float = 12.3f
