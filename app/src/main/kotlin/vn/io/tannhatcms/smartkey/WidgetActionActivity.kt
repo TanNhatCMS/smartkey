@@ -18,7 +18,7 @@ class WidgetActionActivity : QuickActionActivity() {
             Intent(context, WidgetActionActivity::class.java)
                 .setAction(QuickActionActivity.ACTION_QUICK_ACTION)
                 .putExtra("cmd", cmd)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
 
         internal fun pendingIntent(context: Context, cmd: Int, requestCode: Int): PendingIntent =
             PendingIntent.getActivity(

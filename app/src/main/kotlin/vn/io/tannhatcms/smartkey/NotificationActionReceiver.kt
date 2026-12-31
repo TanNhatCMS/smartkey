@@ -8,7 +8,7 @@ import android.widget.Toast
 /**
  * Legacy notification PendingIntents may survive an app update. Never operate
  * the device through the old receiver; current notifications open the
- * confirmation activity directly (rather than an Android 12+ notification trampoline).
+ * private quick-action activity directly (rather than an Android 12+ notification trampoline).
  */
 class NotificationActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

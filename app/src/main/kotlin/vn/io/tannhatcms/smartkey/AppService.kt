@@ -512,7 +512,7 @@ class AppService : Service() {
     }
 
     private fun actionIntent(cmd: Int, requestCode: Int): PendingIntent =
-        QuickActionActivity.pendingIntent(this, cmd, requestCode + 1000)
+        SystemQuickActionActivity.pendingIntent(this, cmd, requestCode + 1000)
 
     companion object {
         private const val CHANNEL_ID = "bdb_ble_service_v3"
