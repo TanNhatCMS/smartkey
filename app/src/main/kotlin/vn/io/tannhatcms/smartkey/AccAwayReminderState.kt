@@ -3,10 +3,37 @@ package vn.io.tannhatcms.smartkey
 import vn.io.tannhatcms.smartkey.ble.BleSession
 import vn.io.tannhatcms.smartkey.ble.ConfirmedSwitchState
 
+/** Signal strength, not a physical meter estimate. */
+internal data class AccAwayThresholds(val nearRssi: Int, val weakRssi: Int, val totalDropDb: Int)
+internal data class AccAwayCalibrationPoints(val near: Int, val far: Int) {
+    fun thresholds(): AccAwayThresholds? {
+        if (near !in -100..-1 || far !in -110..-1 || near - far < 16) return null
+        return AccAwayThresholds(near - 4, far + 1, maxOf(12, near - far - 4))
+    }
+}
+
+internal enum class AccAwayCalibrationTarget(val key: String) {
+    REMINDER("accAway"), AUTO_LOCK("autoLockAway")
+}
+
+internal enum class AccAwayDistance(val weakRssi: Int, val totalDropDb: Int, val labelRes: Int) {
+    NEAR(-77, 12, R.string.acc_away_distance_near),
+    MEDIUM(-80, 15, R.string.acc_away_distance_medium),
+    FAR(-88, 20, R.string.acc_away_distance_far);
+
+    fun thresholds() = AccAwayThresholds(-70, weakRssi, totalDropDb)
+
+    companion object {
+        fun fromPreference(value: String?): AccAwayDistance =
+            values().firstOrNull { it.name == value } ?: MEDIUM
+    }
+}
+
 /** Pure evidence policy. No commands, and no alert on loss of connection. */
-internal class AccAwayReminderState {
+internal class AccAwayReminderState(private val qualifyingAcc: ConfirmedSwitchState = ConfirmedSwitchState.ON) {
     enum class SampleResult { NONE, ALERT, RETURNED_NEAR }
 
+    private var thresholds = AccAwayDistance.MEDIUM.thresholds()
     private var profile = ""
     private var connection: BleSession.Token? = null
     var generation: Long = 0L
@@ -31,8 +58,17 @@ internal class AccAwayReminderState {
         token: BleSession.Token?,
         acc: ConfirmedSwitchState,
         enabled: Boolean,
-        transportReady: Boolean
+        transportReady: Boolean,
+        selectedDistance: AccAwayDistance = AccAwayDistance.MEDIUM,
+        customThresholds: AccAwayThresholds? = null
     ): Boolean {
+        val effective = customThresholds ?: selectedDistance.thresholds()
+        val distanceChanged = thresholds != effective
+        if (distanceChanged) {
+            thresholds = effective
+            generation++
+            resetTrend()
+        }
         val profileChanged = profile != selectedProfile
         if (profileChanged) {
             profile = selectedProfile
@@ -40,17 +76,17 @@ internal class AccAwayReminderState {
             changeConnection(null)
         }
         val eligible = if (enabled && transportReady && profile.isNotBlank() &&
-            token?.mac == profile && acc == ConfirmedSwitchState.ON
+            token?.mac == profile && acc == qualifyingAcc
         ) token else null
         changeConnection(eligible)
-        val confirmedOff = transportReady && token?.mac == profile &&
-            acc == ConfirmedSwitchState.OFF
-        if (!enabled || profile.isBlank() || confirmedOff) {
+        val confirmedOpposite = transportReady && token?.mac == profile &&
+            acc != ConfirmedSwitchState.UNKNOWN && acc != qualifyingAcc
+        if (!enabled || profile.isBlank() || confirmedOpposite) {
             alerted = false
             resetTrend()
             return true
         }
-        return profileChanged
+        return profileChanged || distanceChanged
     }
 
     private fun changeConnection(token: BleSession.Token?) {
@@ -89,7 +125,7 @@ internal class AccAwayReminderState {
         }
         lastSampleAtMs = nowMs
 
-        if (rssi >= NEAR_RSSI) {
+        if (rssi >= thresholds.nearRssi) {
             baseline = rssi
             baselineAtMs = nowMs
             stepReference = rssi
@@ -127,9 +163,9 @@ internal class AccAwayReminderState {
             }
         }
 
-        weakSamples = if (rssi < WEAK_RSSI) weakSamples + 1 else 0
+        weakSamples = if (rssi < thresholds.weakRssi) weakSamples + 1 else 0
         if (weakSamples < WEAK_SAMPLES || weakeningSteps < MIN_WEAKENING_STEPS ||
-            near - rssi < MIN_TOTAL_DROP_DB
+            near - rssi < thresholds.totalDropDb
         ) return SampleResult.NONE
 
         alerted = true
@@ -137,16 +173,19 @@ internal class AccAwayReminderState {
     }
 
     companion object {
-        private const val NEAR_RSSI = -70
-        private const val WEAK_RSSI = -80
         private const val WEAK_SAMPLES = 3
         private const val NEAR_RETURN_SAMPLES = 2
         private const val STEP_DROP_DB = 3
         private const val REBOUND_DB = 6
         private const val MIN_WEAKENING_STEPS = 2
-        private const val MIN_TOTAL_DROP_DB = 15
         private const val BASELINE_MAX_AGE_MS = 180_000L
         private const val MAX_SAMPLE_GAP_MS = 25_000L
+
+        /** A report that the bike is locked is authoritative: never issue another lock request. */
+        fun shouldRequestAutoLock(result: SampleResult, locked: Boolean, currentSession: Boolean,
+                                  acc: ConfirmedSwitchState, engine: ConfirmedSwitchState): Boolean =
+            result == SampleResult.ALERT && !locked && currentSession &&
+                acc == ConfirmedSwitchState.OFF && engine != ConfirmedSwitchState.ON
 
         /** The optional pre-existing auto-lock is independent of reminders. */
         fun autoLockEligible(enabled: Boolean, acc: ConfirmedSwitchState): Boolean =

@@ -100,6 +100,12 @@
             android:excludeFromRecents="true"
             android:theme="@style/Permission.Theme.Activity.Transparent"/>
         <activity
+            android:name="vn.io.tannhatcms.smartkey.AccAwayReminderActionActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:theme="@style/Permission.Theme.Activity.Transparent"/>
+        <activity
             android:name="vn.io.tannhatcms.smartkey.SystemQuickActionActivity"
             android:exported="false"
             android:taskAffinity=""
