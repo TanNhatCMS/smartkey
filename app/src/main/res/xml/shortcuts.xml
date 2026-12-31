@@ -10,25 +10,9 @@
                 android:key="feature"/>
         </intent>
     </capability>
-    <shortcut
-        android:enabled="true"
-        android:icon="@drawable/iv_start1"
-        android:shortcutDisabledMessage="@string/shortcut_disabled"
-        android:shortcutId="engine_start"
-        android:shortcutLongLabel="@string/shortcut_engine"
-        android:shortcutShortLabel="@string/shortcut_engine">
-        <intent
-            android:action="vn.io.tannhatcms.smartkey.QUICK_ACTION"
-            android:targetClass="vn.io.tannhatcms.smartkey.QuickActionActivity"
-            android:targetPackage="vn.io.tannhatcms.smartkey">
-            <extra android:name="cmd" android:value="6"/>
-        </intent>
-        <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
-            <parameter-binding
-                android:key="feature"
-                android:value="@string/shortcut_engine"/>
-        </capability-binding>
-    </shortcut>
+    <!-- Launchers decide how many entries to display. Keep the common actions
+         first and preserve existing static IDs for pinned shortcuts. Voice
+         publication uses separate, launcher-excluded IDs. -->
     <shortcut
         android:enabled="true"
         android:icon="@drawable/iv_unlock_src"
@@ -88,7 +72,7 @@
     </shortcut>
     <shortcut
         android:enabled="true"
-        android:icon="@drawable/ic_lancher"
+        android:icon="@drawable/ic_power"
         android:shortcutDisabledMessage="@string/shortcut_disabled"
         android:shortcutId="power"
         android:shortcutLongLabel="@string/shortcut_power"
@@ -103,6 +87,44 @@
             <parameter-binding
                 android:key="feature"
                 android:value="@string/shortcut_power"/>
+        </capability-binding>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/iv_start1"
+        android:shortcutDisabledMessage="@string/shortcut_disabled"
+        android:shortcutId="engine_start"
+        android:shortcutLongLabel="@string/shortcut_engine"
+        android:shortcutShortLabel="@string/shortcut_engine">
+        <intent
+            android:action="vn.io.tannhatcms.smartkey.QUICK_ACTION"
+            android:targetClass="vn.io.tannhatcms.smartkey.QuickActionActivity"
+            android:targetPackage="vn.io.tannhatcms.smartkey">
+            <extra android:name="cmd" android:value="6"/>
+        </intent>
+        <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
+            <parameter-binding
+                android:key="feature"
+                android:value="@string/shortcut_engine"/>
+        </capability-binding>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/iv_mute_src_press"
+        android:shortcutDisabledMessage="@string/shortcut_disabled"
+        android:shortcutId="mute"
+        android:shortcutLongLabel="@string/widget_mute"
+        android:shortcutShortLabel="@string/widget_mute">
+        <intent
+            android:action="vn.io.tannhatcms.smartkey.QUICK_ACTION"
+            android:targetClass="vn.io.tannhatcms.smartkey.QuickActionActivity"
+            android:targetPackage="vn.io.tannhatcms.smartkey">
+            <extra android:name="cmd" android:value="3"/>
+        </intent>
+        <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
+            <parameter-binding
+                android:key="feature"
+                android:value="@string/widget_mute"/>
         </capability-binding>
     </shortcut>
 </shortcuts>
