@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="blelog_show_details">Xem chi tiết payload không nhạy cảm</string>
+    <string name="blelog_show_details">Xem chi tiết payload an toàn (ẩn trường chưa xác minh)</string>
     <string name="blelog_show_heartbeat">Hiện heartbeat định kỳ</string>
-    <string name="blelog_heartbeat_count">Heartbeat đã nhận: %1$d (lịch sử riêng)</string>
+    <string name="blelog_heartbeat_count">Heartbeat đã nhận: %1$d (bộ lọc chỉ ẩn/hiện log)</string>
 </resources>
