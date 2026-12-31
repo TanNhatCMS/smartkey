@@ -16,6 +16,7 @@ import androidx.appcompat.widget.AppCompatTextView
 import org.greenrobot.eventbus.EventBus
 import vn.io.tannhatcms.smartkey.AccAwayCalibration
 import vn.io.tannhatcms.smartkey.AccAwayCalibrationPoints
+import vn.io.tannhatcms.smartkey.AccAwayCalibrationTarget
 import vn.io.tannhatcms.smartkey.AccAwayDistance
 import vn.io.tannhatcms.smartkey.AppSetting
 import vn.io.tannhatcms.smartkey.R
@@ -24,7 +25,10 @@ import vn.io.tannhatcms.smartkey.ble.MessageEvent
 import vn.io.tannhatcms.smartkey.ble.MyApplication
 
 /** Presets and read-only two-point calibration with a live signal gauge. */
-class AccAwayDistanceView(context: Context, attrs: AttributeSet?) : AppCompatTextView(context, attrs) {
+open class AccAwayDistanceView(context: Context, attrs: AttributeSet?) : AppCompatTextView(context, attrs) {
+    internal open val target = AccAwayCalibrationTarget.REMINDER
+    private val titleRes get() = if (target == AccAwayCalibrationTarget.AUTO_LOCK)
+        R.string.auto_lock_distance_title else R.string.acc_away_distance_title
     private val handler = Handler(Looper.getMainLooper())
     private var calibrationDialog: AlertDialog? = null
 
@@ -35,15 +39,15 @@ class AccAwayDistanceView(context: Context, attrs: AttributeSet?) : AppCompatTex
             val choices = AccAwayDistance.values()
             val labels = arrayOf(context.getString(R.string.acc_away_calibrate)) +
                 choices.map { context.getString(it.labelRes) }.toTypedArray()
-            val selected = if (AppSetting.getInstance().calibrationForProfile() != null) 0
-                else AppSetting.getInstance().accAwayDistance.ordinal + 1
+            val selected = if (AppSetting.getInstance().calibrationForProfile(target) != null) 0
+                else AppSetting.getInstance().distanceFor(target).ordinal + 1
             AlertDialog.Builder(context)
-                .setTitle(R.string.acc_away_distance_title)
+                .setTitle(titleRes)
                 .setSingleChoiceItems(labels, selected) { dialog, index ->
                     dialog.dismiss()
                     if (index == 0) startCalibration()
                     else {
-                        AppSetting.getInstance().setAccAwayDistance(choices[index - 1])
+                        AppSetting.getInstance().setAccAwayDistance(choices[index - 1], target)
                         refreshText()
                         notifyService()
                     }
@@ -57,9 +61,10 @@ class AccAwayDistanceView(context: Context, attrs: AttributeSet?) : AppCompatTex
 
     private fun refreshText() {
         val setting = AppSetting.getInstance()
-        val calibration = setting.calibrationForProfile()
-        text = if (calibration == null) context.getString(R.string.acc_away_distance_value,
-            context.getString(setting.accAwayDistance.labelRes))
+        val calibration = setting.calibrationForProfile(target)
+        text = if (calibration == null) context.getString(if (target == AccAwayCalibrationTarget.AUTO_LOCK)
+            R.string.auto_lock_distance_value else R.string.acc_away_distance_value,
+            context.getString(setting.distanceFor(target).labelRes))
         else context.getString(R.string.acc_away_calibrated_value, calibration.near, calibration.far)
     }
 
@@ -101,7 +106,7 @@ class AccAwayDistanceView(context: Context, attrs: AttributeSet?) : AppCompatTex
         notifyService()
 
         val dialog = AlertDialog.Builder(context)
-            .setTitle(R.string.acc_away_calibrate)
+            .setTitle(titleRes)
             .setView(layout)
             .setNegativeButton(R.string.button_cancle, null)
             .create()
@@ -137,7 +142,7 @@ class AccAwayDistanceView(context: Context, attrs: AttributeSet?) : AppCompatTex
                     AccAwayCalibration.resetSamples()
                     return@setOnClickListener
                 }
-                if (AppSetting.getInstance().saveCalibration(token.mac, points)) dialog.dismiss()
+                if (AppSetting.getInstance().saveCalibration(token.mac, points, target)) dialog.dismiss()
             }
         }
         dialog.show()

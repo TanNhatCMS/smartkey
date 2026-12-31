@@ -175,6 +175,51 @@ class AccAwayReminderStateTest {
         } finally { AccAwayCalibration.end() }
     }
 
+    @Test fun autoLockRequiresNearToFarTrendAndNeverRepeatsOnWeakSignalJitter() {
+        val state = AccAwayReminderState(off)
+        val token = BleSession().begin("fixture-bike")
+        state.observe(token.mac, token, off, true, true)
+        var time = 0L
+        fun sample(rssi: Int): AccAwayReminderState.SampleResult {
+            time += 10_000
+            return state.onSample(token, state.generation, rssi, time)
+        }
+        repeat(5) { assertEquals(AccAwayReminderState.SampleResult.NONE, sample(-92)) }
+        val result = listOf(-64, -74, -82, -87, -91).map(::sample).last()
+        assertEquals(AccAwayReminderState.SampleResult.ALERT, result)
+        assertTrue(AccAwayReminderState.shouldRequestAutoLock(result, false, true, off, off))
+        assertFalse(AccAwayReminderState.shouldRequestAutoLock(result, true, true, off, off))
+        assertFalse(AccAwayReminderState.shouldRequestAutoLock(result, false, true, on, off))
+        assertFalse(AccAwayReminderState.shouldRequestAutoLock(result, false, true, unknown, off))
+        assertFalse(AccAwayReminderState.shouldRequestAutoLock(result, false, true, off, on))
+        assertFalse(AccAwayReminderState.shouldRequestAutoLock(result, false, false, off, off))
+        repeat(5) {
+            for (rssi in listOf(-79, -82, -87, -91))
+                assertEquals(AccAwayReminderState.SampleResult.NONE, sample(rssi))
+        }
+        assertEquals(AccAwayReminderState.SampleResult.NONE, sample(-65))
+        assertEquals(AccAwayReminderState.SampleResult.RETURNED_NEAR, sample(-65))
+        assertEquals(AccAwayReminderState.SampleResult.ALERT, listOf(-64, -74, -82, -87, -91).map(::sample).last())
+    }
+
+    @Test fun separateAutoLockCalibrationThresholdsNeverModifyReminder() {
+        val reminder = AccAwayReminderState()
+        val autoLock = AccAwayReminderState(off)
+        val token = BleSession().begin("fixture-bike")
+        val nearLock = AccAwayCalibrationPoints(-60, -78).thresholds()!!
+        reminder.observe(token.mac, token, on, true, true, selectedDistance = AccAwayDistance.FAR)
+        autoLock.observe(token.mac, token, off, true, true, customThresholds = nearLock)
+        val signals = listOf(-60, -72, -78, -79, -80)
+        val lock = signals.mapIndexed { i, rssi ->
+            autoLock.onSample(token, autoLock.generation, rssi, (i+1) * 10_000L)
+        }
+        val alerts = signals.mapIndexed { i, rssi ->
+            reminder.onSample(token, reminder.generation, rssi, (i+1) * 10_000L)
+        }
+        assertEquals(AccAwayReminderState.SampleResult.ALERT, lock.last())
+        assertFalse(alerts.contains(AccAwayReminderState.SampleResult.ALERT))
+    }
+
     @Test fun distancePreferencePersistsAndHasMediumFallback() {
         val setting = AppSetting.getInstance()
         val prefs = InstrumentationRegistry.getInstrumentation().targetContext.getSharedPreferences("save", 0)

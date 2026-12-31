@@ -140,7 +140,7 @@
     <string name="setting_biometric">Biometric for engine start</string>
     <string name="setting_biometric_sub">Require biometric unlock before starting the engine</string>
     <string name="setting_walkaway">Walk-away auto lock</string>
-    <string name="setting_walkaway_sub">Lock automatically when the Bluetooth signal gets weak</string>
+    <string name="setting_walkaway_sub">One lock request per confirmed departure, only with ACC off.</string>
     <string name="setting_park">Where did I park</string>
     <string name="setting_park_sub">Tap to see the saved parking spot</string>
     <string name="setting_bubble">Control bubble</string>
@@ -270,4 +270,6 @@
     <string name="acc_away_signal_value">%1$d dBm</string>
     <string name="acc_away_calibration_sampling">Measuring stable signal (%1$d/3)</string>
     <string name="acc_away_calibration_stable">Signal stable; you can confirm.</string>
+    <string name="auto_lock_distance_title">Auto-lock distance (Bluetooth signal)</string>
+    <string name="auto_lock_distance_value">Auto-lock distance: %1$s</string>
 </resources>

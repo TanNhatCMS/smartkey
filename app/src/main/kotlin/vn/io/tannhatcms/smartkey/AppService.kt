@@ -56,6 +56,7 @@ class AppService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private val walkAwayPoll = WalkAwayPollState(WALKAWAY_RSSI_THRESHOLD, WALKAWAY_MISS_LIMIT)
     private val accAwayReminder = AccAwayReminderState()
+    private val autoLockTrend = AccAwayReminderState(ConfirmedSwitchState.OFF)
     private var calibrationWasActive = false
     private var autoLockWasEligible = false
     private var autoLockEpoch = 0L
@@ -102,6 +103,7 @@ class AppService : Service() {
             val request = walkAwayPoll.beginRead(token, SystemClock.elapsedRealtime())
             if (request != null) {
                 val reminderGeneration = accAwayReminder.generation
+                val autoLockGeneration = autoLockTrend.generation
                 val calibrationGeneration = AccAwayCalibration.generation
                 val calibrationAtRead = AccAwayCalibration.isActive()
                 val lockEpoch = autoLockEpoch
@@ -119,7 +121,10 @@ class AppService : Service() {
                             AppLog.d("WalkAway", "RSSI sample available=${rssi != null} value=$rssi")
                             // One shared RSSI read; separate passive reminder and existing lock policy.
                             val allowLock = lockAtRead && lockEpoch == autoLockEpoch && canAutoLock()
-                            val lockRequested = walkAwayPoll.completeRead(request, rssi, allowLock)
+                            walkAwayPoll.completeRead(request, rssi, false)
+                            val lockResult = if (allowLock)
+                                autoLockTrend.onSample(token, autoLockGeneration, rssi, SystemClock.elapsedRealtime())
+                            else AccAwayReminderState.SampleResult.NONE
                             val setting = AppSetting.getInstance()
                             if (calibrationAtRead) AccAwayCalibration.onSample(token, calibrationGeneration, rssi, SystemClock.elapsedRealtime())
                             if (!calibrationAtRead && !AccAwayCalibration.isActive() && setting.isAccAwayReminderOn &&
@@ -132,8 +137,10 @@ class AppService : Service() {
                                     AccAwayReminderState.SampleResult.NONE -> Unit
                                 }
                             }
-                            if (lockRequested && app.hasDeviceState && !app.lenzeSwitch.isLocked &&
-                                app.isCurrentConnection(token) && canAutoLock()
+                            if (canAutoLock() && app.hasDeviceState &&
+                                AccAwayReminderState.shouldRequestAutoLock(lockResult,
+                                    app.lenzeSwitch.isLocked, app.isCurrentConnection(token),
+                                    app.confirmedAccState(), app.confirmedEngineState())
                             ) {
                                 AppLog.i("WalkAway", "lock requested; awaiting device state")
                                 app.sendQuickCommand(MyApplication.CMD_LOCK)
@@ -143,7 +150,10 @@ class AppService : Service() {
                 } else {
                     walkAwayPoll.completeRead(request, null, false)
                     if (calibrationAtRead) AccAwayCalibration.onSample(token, calibrationGeneration, null, SystemClock.elapsedRealtime())
-                    else accAwayReminder.onSample(token, reminderGeneration, null, SystemClock.elapsedRealtime())
+                    else {
+                        accAwayReminder.onSample(token, reminderGeneration, null, SystemClock.elapsedRealtime())
+                        autoLockTrend.onSample(token, autoLockGeneration, null, SystemClock.elapsedRealtime())
+                    }
                 }
             }
             handler.postDelayed(this, if (AccAwayCalibration.isActive()) 2000L else WALKAWAY_POLL_MS)
@@ -415,7 +425,7 @@ class AppService : Service() {
         AccAwayReminderState.autoLockEligible(
             AppSetting.getInstance().isWalkAwayLockOn && !AccAwayCalibration.isActive(),
             MyApplication.getInstance().confirmedAccState()
-        )
+        ) && MyApplication.getInstance().confirmedEngineState() != ConfirmedSwitchState.ON
 
     private fun eligibleWalkAwayConnection(): BleSession.Token? {
         if (!foregroundStarted || !bluetoothTransportAvailable()) return null
@@ -440,6 +450,14 @@ class AppService : Service() {
             )
         ) cancelAccAwayReminder()
 
+        autoLockTrend.observe(
+            settings.bindMac, app.activeConnectionToken(), app.confirmedAccState(),
+            settings.isWalkAwayLockOn && !AccAwayCalibration.isActive() &&
+                app.confirmedEngineState() != ConfirmedSwitchState.ON,
+            foregroundStarted && bluetoothTransportAvailable(),
+            settings.distanceFor(AccAwayCalibrationTarget.AUTO_LOCK),
+            settings.calibrationForProfile(AccAwayCalibrationTarget.AUTO_LOCK)?.thresholds()
+        )
         val calibrationChanged = calibrationWasActive != AccAwayCalibration.isActive()
         calibrationWasActive = AccAwayCalibration.isActive()
         val autoLockEligible = canAutoLock()

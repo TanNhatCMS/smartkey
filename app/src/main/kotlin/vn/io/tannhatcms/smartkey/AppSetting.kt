@@ -36,6 +36,8 @@ class AppSetting private constructor() {
     var isAccAwayReminderOn: Boolean = true
     internal var accAwayDistance: AccAwayDistance = AccAwayDistance.MEDIUM
         private set
+    internal var autoLockAwayDistance: AccAwayDistance = AccAwayDistance.MEDIUM
+        private set
     @JvmField
     var isDeviceControlsOn: Boolean = false
     @JvmField
@@ -61,6 +63,7 @@ class AppSetting private constructor() {
         isBatteryCheckOn = mSharedPreferences.getBoolean("isBatteryCheckOn", true)
         isAccAwayReminderOn = mSharedPreferences.getBoolean("isAccAwayReminderOn", true)
         accAwayDistance = AccAwayDistance.fromPreference(mSharedPreferences.getString("accAwayDistance", null))
+        autoLockAwayDistance = AccAwayDistance.fromPreference(mSharedPreferences.getString("autoLockAwayDistance", null))
         isParkLocationOn = mSharedPreferences.getBoolean("isParkLocationOn", false)
         isBubbleOn = mSharedPreferences.getBoolean("isBubbleOn", false)
         isDeviceControlsOn = mSharedPreferences.getBoolean("isDeviceControlsOn", false)
@@ -109,25 +112,30 @@ class AppSetting private constructor() {
         }
     }
 
-    internal fun calibrationForProfile(): AccAwayCalibrationPoints? {
+    internal fun calibrationForProfile(target: AccAwayCalibrationTarget = AccAwayCalibrationTarget.REMINDER): AccAwayCalibrationPoints? {
         if (bindMac.isBlank()) return null
         val prefs = MyApplication.getInstance().applicationContext.getSharedPreferences("save", 0)
-        val near = prefs.getInt("accAwayNear:$bindMac", 0)
-        val far = prefs.getInt("accAwayFar:$bindMac", 0)
+        val near = prefs.getInt("${target.key}Near:$bindMac", 0)
+        val far = prefs.getInt("${target.key}Far:$bindMac", 0)
         return AccAwayCalibrationPoints(near, far).takeIf { it.thresholds() != null }
     }
 
-    internal fun saveCalibration(profile: String, points: AccAwayCalibrationPoints): Boolean {
+    internal fun saveCalibration(profile: String, points: AccAwayCalibrationPoints,
+                                 target: AccAwayCalibrationTarget = AccAwayCalibrationTarget.REMINDER): Boolean {
         if (profile.isBlank() || profile != bindMac || points.thresholds() == null) return false
         return MyApplication.getInstance().applicationContext.getSharedPreferences("save", 0)
-            .edit().putInt("accAwayNear:$profile", points.near)
-            .putInt("accAwayFar:$profile", points.far).commit()
+            .edit().putInt("${target.key}Near:$profile", points.near)
+            .putInt("${target.key}Far:$profile", points.far).commit()
     }
 
-    internal fun setAccAwayDistance(value: AccAwayDistance) {
-        accAwayDistance = value
+    internal fun distanceFor(target: AccAwayCalibrationTarget): AccAwayDistance =
+        if (target == AccAwayCalibrationTarget.AUTO_LOCK) autoLockAwayDistance else accAwayDistance
+
+    internal fun setAccAwayDistance(value: AccAwayDistance,
+                                     target: AccAwayCalibrationTarget = AccAwayCalibrationTarget.REMINDER) {
+        if (target == AccAwayCalibrationTarget.AUTO_LOCK) autoLockAwayDistance = value else accAwayDistance = value
         MyApplication.getInstance().applicationContext
-            .getSharedPreferences("save", 0).edit().putString("accAwayDistance", value.name)
+            .getSharedPreferences("save", 0).edit().putString("${target.key}Distance", value.name)
             .remove("accAwayNear:$bindMac").remove("accAwayFar:$bindMac").commit()
     }
 

@@ -116,7 +116,7 @@
     <string name="setting_biometric">Sinh trắc học khi nổ máy</string>
     <string name="setting_biometric_sub">Yêu cầu xác thực sinh trắc học trước khi nổ máy</string>
     <string name="setting_walkaway">Tự động khóa khi đi xa</string>
-    <string name="setting_walkaway_sub">Khóa xe khi tín hiệu Bluetooth yếu (đi xa)</string>
+    <string name="setting_walkaway_sub">Mỗi lần đi xa chỉ gửi một yêu cầu khóa, khi ACC đã tắt.</string>
     <string name="setting_park">Xe đỗ ở đâu</string>
     <string name="setting_park_sub">Tự lưu vị trí khi xe ngắt kết nối — chạm để xem</string>
     <string name="setting_bubble">Bong bóng điều khiển</string>
@@ -246,4 +246,6 @@
     <string name="acc_away_signal_value">%1$d dBm</string>
     <string name="acc_away_calibration_sampling">Đang đo tín hiệu ổn định (%1$d/3)</string>
     <string name="acc_away_calibration_stable">Tín hiệu ổn định, có thể xác nhận.</string>
+    <string name="auto_lock_distance_title">Khoảng cách tự khóa (tín hiệu Bluetooth)</string>
+    <string name="auto_lock_distance_value">Khoảng cách tự khóa: %1$s</string>
 </resources>
