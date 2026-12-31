@@ -3,7 +3,6 @@ package vn.io.tannhatcms.smartkey
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import androidx.core.content.ContextCompat
 import vn.io.tannhatcms.smartkey.log.AppLog
 
 /**
@@ -17,7 +16,7 @@ class WatchdogReceiver : BroadcastReceiver() {
             return
         }
         try {
-            ContextCompat.startForegroundService(context, Intent(context, AppService::class.java))
+            if (!AppService.startIfPermitted(context)) return
             AppLog.i("Watchdog", "service re-started")
         } catch (e: Exception) {
             // background FGS start can be blocked; sticky restart still applies

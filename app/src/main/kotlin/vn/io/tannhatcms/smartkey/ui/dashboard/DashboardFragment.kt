@@ -193,6 +193,7 @@ class DashboardFragment : Fragment() {
         walkCheck.isChecked = AppSetting.getInstance().isWalkAwayLockOn
         walkCheck.setOnCheckedChangeListener { _, b ->
             AppSetting.getInstance().setBooleanPref("isWalkAwayLockOn", b)
+            EventBus.getDefault().post(vn.io.tannhatcms.smartkey.ble.MessageEvent(vn.io.tannhatcms.smartkey.ble.EventType.BT_UI_CHANGED, null))
         }
 
         val controlsRow = root.findViewById<View>(R.id.row_device_controls)

@@ -22,10 +22,11 @@ import android.os.IBinder
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
-import android.widget.Toast
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import vn.io.tannhatcms.smartkey.R
 import com.inuker.bluetooth.library.connect.response.BleReadRssiResponse
+import vn.io.tannhatcms.smartkey.ble.BleSession
 import vn.io.tannhatcms.smartkey.ble.EventType
 import vn.io.tannhatcms.smartkey.ble.MessageEvent
 import vn.io.tannhatcms.smartkey.ble.MyApplication
@@ -48,14 +49,16 @@ class AppService : Service() {
     private var shaking = false
     private var shakeListening = false
     private val handler = Handler(Looper.getMainLooper())
-    private var walkAwayMiss = 0
-    private var walkAwayPolling = false
+    private val walkAwayPoll = WalkAwayPollState(WALKAWAY_RSSI_THRESHOLD, WALKAWAY_MISS_LIMIT)
+    private var foregroundStarted = false
+    private var eventBusRegistered = false
     private val serviceStartTimeMs = System.currentTimeMillis()
     private var lastNotifSignature: String? = null
 
 
     private val sensorEventListener = object : SensorEventListener {
         override fun onSensorChanged(event: SensorEvent) {
+            if (!foregroundStarted) return
             val currentUpdateTime = System.currentTimeMillis()
             val timeInterval = currentUpdateTime - lastUpdateTime
             if (timeInterval > 800) {
@@ -66,9 +69,10 @@ class AppService : Service() {
                     val z = event.values[2]
                     if ((Math.abs(x) > 17.0f || Math.abs(y) > 17.0f || Math.abs(z) > 17.0f) && !shaking) {
                         shaking = true
-                        if (AppSetting.getInstance().isShakeOn) {
+                        val app = MyApplication.getInstance()
+                        if (AppSetting.getInstance().isShakeOn && app.hasDeviceState && MyApplication.isConnected()) {
                             vibrateShort()
-                            MyApplication.getInstance().onShakeClick()
+                            app.onShakeClick()
                         }
                         shaking = false
                     }
@@ -81,32 +85,36 @@ class AppService : Service() {
 
     private val walkAwayRunnable = object : Runnable {
         override fun run() {
-            if (!walkAwayPolling) {
+            val token = eligibleWalkAwayConnection()
+            if (token == null || !walkAwayPoll.isPolling(token)) {
+                reconcileWalkAwayPoll()
                 return
             }
-            if (AppSetting.getInstance().isWalkAwayLockOn && MyApplication.isConnected()) {
-                MyApplication.getInstance().bluetoothClient!!.readRssi(
-                    AppSetting.getInstance().bindMac,
-                    object : BleReadRssiResponse {
+            val request = walkAwayPoll.beginRead(token, SystemClock.elapsedRealtime())
+            if (request != null) {
+                val app = MyApplication.getInstance()
+                val client = app.bluetoothClient
+                if (client != null) {
+                    client.readRssi(token.mac, object : BleReadRssiResponse {
                         override fun onResponse(code: Int, data: Int?) {
-                            val rssi = data
-                            if (code != 0 || rssi == null) {
-                                return
-                            }
-                            AppLog.d("WalkAway", "rssi=$rssi")
-                            if (rssi < WALKAWAY_RSSI_THRESHOLD) {
-                                walkAwayMiss++
-                            } else {
-                                walkAwayMiss = 0
-                            }
-                            if (walkAwayMiss >= WALKAWAY_MISS_LIMIT) {
-                                walkAwayMiss = 0
-                                MyApplication.getInstance().sendQuickCommand(MyApplication.CMD_LOCK)
-                                Toast.makeText(this@AppService, R.string.walkaway_locked_toast, Toast.LENGTH_LONG).show()
+                            // Late callbacks (including a quick off/on or reconnect)
+                            // cannot contribute signal samples or trigger a command.
+                            if (eligibleWalkAwayConnection() != token) return
+                            if (!walkAwayPoll.isCurrentRead(request)) return
+                            val rssi = if (code == 0) data else null
+                            AppLog.d("WalkAway", "RSSI sample available=${rssi != null} value=$rssi")
+                            if (walkAwayPoll.completeRead(request, rssi) &&
+                                app.hasDeviceState && !app.lenzeSwitch.isLocked &&
+                                app.isCurrentConnection(token) && AppSetting.getInstance().isWalkAwayLockOn
+                            ) {
+                                AppLog.i("WalkAway", "lock requested; awaiting device state")
+                                app.sendQuickCommand(MyApplication.CMD_LOCK)
                             }
                         }
-                    }
-                )
+                    })
+                } else {
+                    walkAwayPoll.completeRead(request, null)
+                }
             }
             handler.postDelayed(this, WALKAWAY_POLL_MS)
         }
@@ -117,30 +125,52 @@ class AppService : Service() {
     override fun onCreate() {
         super.onCreate()
         AppLog.i("Service", "AppService onCreate (walkAway=${AppSetting.getInstance().isWalkAwayLockOn})")
+        if (!startForegroundWithNotification()) {
+            stopSelf()
+            return
+        }
+        foregroundStarted = true
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
         registSensorIfNeed()
-        startForegroundWithNotification()
         EventBus.getDefault().register(this)
-        if (AppSetting.getInstance().isWalkAwayLockOn) {
-            startWalkAwayPoll()
-        }
+        eventBusRegistered = true
+        reconcileWalkAwayPoll()
         scheduleWatchdog()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // START_STICKY: system restarts service after it killed;
-        // intent is null on restarts. Re-arm watchdog each time.
+        if (!foregroundStarted || !BlePermissionHelper(this).isConnectPermission) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         if (intent == null) {
             AppLog.w("Service", "onStartCommand with null intent (system restarted service)")
         }
+        reconcileWalkAwayPoll()
         scheduleWatchdog()
         return START_STICKY
     }
 
+    // Keep lifecycle fail-safe if the system signals a foreground timeout.
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        AppLog.w("Service", "foreground service timed out type=$fgsType")
+        stopWalkAwayPoll()
+        foregroundStarted = false
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
     override fun onDestroy() {
         AppLog.i("Service", "AppService onDestroy")
-        EventBus.getDefault().unregister(this)
+        foregroundStarted = false
+        if (eventBusRegistered) {
+            EventBus.getDefault().unregister(this)
+            eventBusRegistered = false
+        }
         stopWalkAwayPoll()
+        sensorManager?.unregisterListener(sensorEventListener)
+        shakeListening = false
+        handler.removeCallbacksAndMessages(null)
         super.onDestroy()
     }
 
@@ -166,7 +196,8 @@ class AppService : Service() {
         }
     }
 
-    private fun startForegroundWithNotification() {
+    private fun startForegroundWithNotification(): Boolean {
+        if (!BlePermissionHelper(this).isConnectPermission) return false
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
             val channel = NotificationChannel(
@@ -191,23 +222,12 @@ class AppService : Service() {
             } else {
                 startForeground(NOTIF_ID, notif)
             }
-        } catch (e: SecurityException) {
-            // runtime BLUETOOTH_CONNECT not granted yet (fresh install):
-            // fall back to dataSync type which has no runtime requirement
-            AppLog.w("Service", "FGS connectedDevice denied: ${e.message}, falling back to dataSync")
-            try {
-                if (Build.VERSION.SDK_INT >= 29) {
-                    startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-                } else {
-                    startForeground(NOTIF_ID, notif)
-                }
-            } catch (t: Exception) {
-                AppLog.e("Service", "startForeground fallback failed", t)
-            }
-        } catch (t: Exception) {
-            // ForegroundServiceStartNotAllowedException (background start
-            // blocked on Android 12+) — sticky restart still applies.
-            AppLog.e("Service", "startForeground failed", t)
+            return true
+        } catch (e: Exception) {
+            // Do not pretend a persistent BLE service is a bounded dataSync
+            // job. Stop, and retry when the user/app has the runtime permission.
+            AppLog.w("Service", "connectedDevice foreground start unavailable: ${e.javaClass.simpleName}")
+            return false
         }
     }
 
@@ -304,20 +324,15 @@ class AppService : Service() {
         ) {
             refreshNotification()
         }
-        if (type == EventType.BT_CONNECTED) {
-            walkAwayMiss = 0
-            if (AppSetting.getInstance().isWalkAwayLockOn) {
-                startWalkAwayPoll()
-            }
-        }
+        reconcileWalkAwayPoll()
         if (type == EventType.BT_DISCONNECTED) {
-            stopWalkAwayPoll()
             saveParkLocation()
         }
         vn.io.tannhatcms.smartkey.widget.CarWidgetProvider.updateAll(this)
     }
 
     private fun refreshNotification() {
+        if (!foregroundStarted) return
         val signature = currentNotifSignature()
         if (signature == lastNotifSignature) return
         lastNotifSignature = signature
@@ -344,17 +359,28 @@ class AppService : Service() {
         }
     }
 
-    private fun startWalkAwayPoll() {
-        if (walkAwayPolling) {
+    private fun eligibleWalkAwayConnection(): BleSession.Token? {
+        if (!foregroundStarted || !AppSetting.getInstance().isWalkAwayLockOn) return null
+        val app = MyApplication.getInstance()
+        if (!app.hasDeviceState) return null
+        return app.activeConnectionToken()
+    }
+
+    private fun reconcileWalkAwayPoll() {
+        val token = eligibleWalkAwayConnection()
+        if (token == null) {
+            stopWalkAwayPoll()
             return
         }
-        walkAwayPolling = true
+        if (walkAwayPoll.isPolling(token)) return
+        stopWalkAwayPoll()
+        walkAwayPoll.start(token)
         handler.postDelayed(walkAwayRunnable, WALKAWAY_POLL_MS)
     }
 
     private fun stopWalkAwayPoll() {
-        walkAwayPolling = false
-        walkAwayMiss = 0
+        walkAwayPoll.stop()
+        handler.removeCallbacks(walkAwayRunnable)
     }
 
     private fun saveParkLocation() {
@@ -363,15 +389,8 @@ class AppService : Service() {
         }.start()
     }
 
-    private fun actionIntent(cmd: Int, requestCode: Int): PendingIntent {
-        val intent = Intent(this, NotificationActionReceiver::class.java)
-        intent.action = "vn.io.tannhatcms.smartkey.NOTIF_ACTION"
-        intent.putExtra("cmd", cmd)
-        return PendingIntent.getBroadcast(
-            this, requestCode, intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-    }
+    private fun actionIntent(cmd: Int, requestCode: Int): PendingIntent =
+        QuickActionActivity.pendingIntent(this, cmd, requestCode + 1000)
 
     companion object {
         private const val CHANNEL_ID = "bdb_ble_service_v3"
@@ -382,6 +401,18 @@ class AppService : Service() {
         private const val WALKAWAY_RSSI_THRESHOLD = -80
         private const val WALKAWAY_MISS_LIMIT = 3
         private const val WALKAWAY_POLL_MS = 10000L
+
+        /** Start the actual connected-device foreground service only with its runtime permission. */
+        fun startIfPermitted(context: Context): Boolean {
+            if (!BlePermissionHelper(context).isConnectPermission) return false
+            return try {
+                ContextCompat.startForegroundService(context, Intent(context, AppService::class.java))
+                true
+            } catch (e: Exception) {
+                AppLog.w("Service", "foreground start skipped: ${e.javaClass.simpleName}")
+                false
+            }
+        }
 
         /** Capture the parked-bike location now (UI-safe; runs on a worker thread). */
         @JvmStatic

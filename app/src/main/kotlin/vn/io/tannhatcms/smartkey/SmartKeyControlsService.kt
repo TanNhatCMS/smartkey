@@ -9,11 +9,8 @@ import android.os.Build
 import android.service.controls.Control
 import android.service.controls.ControlsProviderService
 import android.service.controls.DeviceTypes
-import android.service.controls.actions.BooleanAction
 import android.service.controls.actions.ControlAction
-import android.service.controls.templates.ControlButton
-import android.service.controls.templates.StatelessTemplate
-import android.service.controls.templates.ToggleTemplate
+import android.service.controls.templates.ControlTemplate
 import androidx.annotation.RequiresApi
 import org.greenrobot.eventbus.EventBus
 import org.greenrobot.eventbus.Subscribe
@@ -98,43 +95,35 @@ class SmartKeyControlsService : ControlsProviderService() {
         action: ControlAction,
         consumer: Consumer<Int>
     ) {
-        if (!MyApplication.isCreated) {
-            consumer.accept(ControlAction.RESPONSE_FAIL)
-            return
-        }
-        val app = MyApplication.getInstance()
-        if (!MyApplication.isConnected()) {
-            app.checkBluetooth()
-            AppLog.w("DeviceControls", "action=$controlId rejected: BLE not connected")
-            consumer.accept(ControlAction.RESPONSE_FAIL)
-            return
-        }
-        when (controlId) {
-            ID_LOCK -> {
-                val wantLock = (action as? BooleanAction)?.newState ?: !app.lenzeSwitch.isLocked
-                app.sendQuickCommand(if (wantLock) MyApplication.CMD_LOCK else MyApplication.CMD_UNLOCK)
-                app.lenzeSwitch.isLocked = wantLock
-                EventBus.getDefault().post(MessageEvent(EventType.BT_LOCK_CHANGE, null))
-            }
-            ID_POWER -> app.sendQuickCommand(MyApplication.CMD_POWER)
-            ID_FIND -> app.sendQuickCommand(MyApplication.CMD_FIND)
-            ID_ENGINE -> app.sendQuickCommand(MyApplication.CMD_ENGINE)
-            else -> {
-                consumer.accept(ControlAction.RESPONSE_UNKNOWN)
-                return
-            }
-        }
-        AppLog.i("DeviceControls", "performed action=$controlId")
-        consumer.accept(ControlAction.RESPONSE_OK)
+        // Controls use the app-owned confirmation activity (NoTemplate).
+        // Older cached templates/direct callbacks cannot authorize a command,
+        // and RESPONSE_OK must not be emitted before device confirmation.
+        consumer.accept(
+            if (controlId in ALL_IDS) ControlAction.RESPONSE_FAIL else ControlAction.RESPONSE_UNKNOWN
+        )
     }
 
-    private fun appPendingIntent(requestCode: Int): PendingIntent =
-        PendingIntent.getActivity(
-            this,
-            requestCode,
-            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+    private fun appPendingIntent(id: String): PendingIntent {
+        val app = if (MyApplication.isCreated) MyApplication.getInstance() else null
+        if (!MyApplication.isConnected() || app == null || !app.hasDeviceState) {
+            return PendingIntent.getActivity(
+                this,
+                id.hashCode(),
+                Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
+        val cmd = when (id) {
+            ID_LOCK -> if (app.lenzeSwitch.isLocked) MyApplication.CMD_UNLOCK else MyApplication.CMD_LOCK
+            ID_POWER -> MyApplication.CMD_POWER
+            ID_FIND -> MyApplication.CMD_FIND
+            ID_ENGINE -> MyApplication.CMD_ENGINE
+            else -> error("Unknown control ID")
+        }
+        // Separate identities for Lock and Unlock, so updating a control does
+        // not change its already-issued PendingIntent into the opposite action.
+        return QuickActionActivity.pendingIntent(this, cmd, 2000 + cmd)
+    }
 
     private fun titleFor(id: String): String = when (id) {
         ID_LOCK -> getString(R.string.ctrl_lock_title)
@@ -153,7 +142,7 @@ class SmartKeyControlsService : ControlsProviderService() {
     }
 
     private fun buildStatelessControl(id: String): Control {
-        val builder = Control.StatelessBuilder(id, appPendingIntent(id.hashCode()))
+        val builder = Control.StatelessBuilder(id, appPendingIntent(id))
             .setTitle(titleFor(id))
             .setSubtitle(AppSetting.getInstance().bindDeviceName)
             .setStructure(getString(R.string.app_name))
@@ -162,9 +151,9 @@ class SmartKeyControlsService : ControlsProviderService() {
     }
 
     private fun buildStatefulControl(id: String): Control {
-        val connected = MyApplication.isConnected()
         val hasBoundBike = AppSetting.getInstance().bindMac.isNotEmpty()
         val app = if (MyApplication.isCreated) MyApplication.getInstance() else null
+        val connected = MyApplication.isConnected() && app?.hasDeviceState == true
         val isLocked = app?.lenzeSwitch?.isLocked ?: true
         val statusText = when {
             !hasBoundBike -> getString(R.string.notif_unbound)
@@ -173,20 +162,15 @@ class SmartKeyControlsService : ControlsProviderService() {
             id == ID_LOCK -> getString(R.string.sim_unlock)
             else -> AppSetting.getInstance().bindDeviceName
         }
-        val template = if (id == ID_LOCK) {
-            ToggleTemplate(id, ControlButton(isLocked, titleFor(id)))
-        } else {
-            StatelessTemplate(id)
-        }
-        val builder = Control.StatefulBuilder(id, appPendingIntent(id.hashCode()))
+        val builder = Control.StatefulBuilder(id, appPendingIntent(id))
             .setTitle(titleFor(id))
             .setSubtitle(AppSetting.getInstance().bindDeviceName)
             .setStructure(getString(R.string.app_name))
             .setDeviceType(deviceTypeFor(id))
             .setStatus(if (hasBoundBike) Control.STATUS_OK else Control.STATUS_DISABLED)
             .setStatusText(statusText)
-            .setControlTemplate(template)
-        if (Build.VERSION.SDK_INT >= 33 && id == ID_ENGINE) {
+            .setControlTemplate(ControlTemplate.getNoTemplateObject())
+        if (Build.VERSION.SDK_INT >= 33) {
             builder.setAuthRequired(true)
         }
         return builder.build()

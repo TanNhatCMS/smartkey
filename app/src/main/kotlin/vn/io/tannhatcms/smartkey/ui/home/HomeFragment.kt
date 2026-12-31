@@ -42,6 +42,7 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
     private var textViewPKE: TextView? = null
     var rootView: View? = null
     private var engineClickCount = 0
+    private val pressSessions = mutableMapOf<Int, vn.io.tannhatcms.smartkey.ble.BleSession.Token>()
     var shouldUpdateLokState = true
     var pressValue = 10
     var handlerTimer = Handler(Looper.getMainLooper())
@@ -75,6 +76,9 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        pressSessions.clear()
+        handler.removeCallbacksAndMessages(null)
+        handlerTimer.removeCallbacksAndMessages(null)
         binding = null
     }
 
@@ -244,7 +248,7 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
             .show()
     }
 
-    private fun showBiometricEnginePrompt() {
+    private fun showBiometricEnginePrompt(token: vn.io.tannhatcms.smartkey.ble.BleSession.Token) {
         if (activity == null || !isAdded) {
             return
         }
@@ -258,7 +262,9 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
             ContextCompat.getMainExecutor(requireContext()),
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                    MyApplication.getInstance().sendQuickCommand(MyApplication.CMD_ENGINE)
+                    val app = MyApplication.getInstance()
+                    if (!isAdded || binding == null || !app.isCurrentConnection(token) || !app.hasDeviceState) return
+                    app.sendQuickCommand(MyApplication.CMD_ENGINE)
                     if (context != null) {
                         Toast.makeText(context, R.string.quick_action_sent, Toast.LENGTH_SHORT).show()
                     }
@@ -276,21 +282,28 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
     fun updateBatteryUI() {
         val app = MyApplication.getInstance()
         AppLog.d("Home", "updateBatteryUI hasBattery=${app.hasBattery} v=${app.batteryV} level=${app.batteryLevel}")
+        val root = rootView ?: return
+        val batteryView = root.findViewById<vn.io.tannhatcms.smartkey.ui.views.BatteryView>(R.id.batteryView)
+        val batteryText = root.findViewById<TextView>(R.id.batteryText2)
         if (app.hasBattery) {
-            val batteryView = rootView!!.findViewById<View>(R.id.batteryView) as vn.io.tannhatcms.smartkey.ui.views.BatteryView
             batteryView.setPower(app.batteryLevel)
             batteryView.visibility = View.VISIBLE
-            val batteryText = rootView!!.findViewById<View>(R.id.batteryText2) as TextView
             batteryText.visibility = View.VISIBLE
             batteryText.text = app.batteryV + "V"
+        } else {
+            batteryView.visibility = View.GONE
+            batteryText.visibility = View.GONE
+            batteryText.text = ""
         }
     }
 
     fun updateUIByDeviceState() {
         AppLog.d("Home", "updateUIByDeviceState")
         val root = rootView ?: return
-        val mySwitch: LenzeSwitch = MyApplication.getInstance().lenzeSwitch
-        if (MyApplication.getInstance().lenzeSwitch.bleConnected == true) {
+        val app = MyApplication.getInstance()
+        val mySwitch: LenzeSwitch = app.lenzeSwitch
+        updateBatteryUI()
+        if (app.hasDeviceState && app.activeConnectionToken() != null) {
             (root.findViewById<View>(R.id.bleButton) as ImageView).setImageResource(R.drawable.ble_on_car8)
             if (mySwitch.isAutoOpenAndClose) {
                 autoCheckBox?.setImageResource(R.drawable.car10_net_sel)
@@ -325,7 +338,11 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
         titleText.visibility = View.VISIBLE
         titleText.text = AppSetting.getInstance().logoString
             .ifEmpty { root.context.getString(R.string.app_name) }
-        if (mySwitch.bleConnected != true) {
+        if (!app.hasDeviceState || app.activeConnectionToken() == null) {
+            for (id in intArrayOf(R.id.state2, R.id.state3, R.id.state4, R.id.state5, R.id.state6, R.id.state7)) {
+                root.findViewById<View>(id).visibility = View.GONE
+            }
+            (root.findViewById<View>(R.id.iv_car_bg) as ImageView).setImageResource(R.drawable.car_bg1)
             (root.findViewById<View>(R.id.iv_lock) as ImageView).setImageResource(R.drawable.iv_lock_src)
             (root.findViewById<View>(R.id.iv_unlock) as ImageView).setImageResource(R.drawable.iv_unlock_src)
             return
@@ -346,7 +363,7 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
 
     fun onLockValueChanged() {
         val mySwitch: LenzeSwitch = MyApplication.getInstance().lenzeSwitch
-        if (shouldUpdateLokState && MyApplication.getInstance().lenzeSwitch.bleConnected == true) {
+        if (shouldUpdateLokState && MyApplication.getInstance().hasDeviceState && MyApplication.isConnected()) {
             val lock = rootView!!.findViewById<View>(R.id.iv_lock) as ImageView
             val unlock = rootView!!.findViewById<View>(R.id.iv_unlock) as ImageView
             if (mySwitch.isLocked) {
@@ -453,7 +470,7 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
 
     private fun ivMotoCarPress() {
         handler.postDelayed({
-            if (isMotoCar) {
+            if (isMotoCar && MyApplication.getInstance().hasDeviceState && MyApplication.isConnected()) {
                 AppLog.d("Home", "long press: moto_car")
                 val root = rootView ?: return@postDelayed
                 for (id in intArrayOf(R.id.state2, R.id.state3, R.id.state4, R.id.state5, R.id.state6, R.id.state7)) {
@@ -463,9 +480,28 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
         }, longPressTime.toLong())
     }
 
+    private fun sendRelease(viewId: Int, values: ByteArray) {
+        val token = pressSessions.remove(viewId) ?: return
+        val app = MyApplication.getInstance()
+        if (app.isCurrentConnection(token) && app.hasDeviceState) app.sendDataToBle(values)
+    }
+
     override fun onTouch(view: View, motionEvent: MotionEvent): Boolean {
         if (motionEvent.action == MotionEvent.ACTION_DOWN) {
             AppLog.d("Home", "touch ACTION_DOWN")
+            val control = view.id in intArrayOf(R.id.btn_power, R.id.iv_find_car, R.id.iv_lock, R.id.iv_mute, R.id.iv_start, R.id.iv_unlock)
+            val app = MyApplication.getInstance()
+            val token = app.activeConnectionToken()
+            if (control) {
+                pressSessions.remove(view.id)
+                if (token == null || !app.hasDeviceState) {
+                    Toast.makeText(context, R.string.device_no_connect, Toast.LENGTH_SHORT).show()
+                    return true
+                }
+                if (view.id != R.id.btn_power && !(view.id == R.id.iv_start && AppSetting.getInstance().isBiometricOn)) {
+                    pressSessions[view.id] = token
+                }
+            }
             when (view.id) {
                 R.id.btn_power -> {
                     if (MyApplication.isConnected()) {
@@ -523,7 +559,7 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
                     splashLight()
                     restoreCarBg()
                     if (AppSetting.getInstance().isBiometricOn) {
-                        showBiometricEnginePrompt()
+                        token?.let { showBiometricEnginePrompt(it) }
                     } else {
                         MyApplication.getInstance().sendDataToBle(byteArrayOf(-91, 1, 6, 6))
                         ivStartPress()
@@ -550,26 +586,26 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
                     ivMotoCarPress()
                 }
             }
-        } else if (motionEvent.action == MotionEvent.ACTION_UP) {
+        } else if (motionEvent.action == MotionEvent.ACTION_UP || motionEvent.action == MotionEvent.ACTION_CANCEL) {
             AppLog.d("Home", "touch ACTION_UP")
             when (view.id) {
                 R.id.iv_find_car -> {
                     (rootView!!.findViewById<View>(R.id.iv_find_car) as ImageView)
                         .setImageResource(R.drawable.iv_findcar_src)
-                    MyApplication.getInstance().sendDataToBle(byteArrayOf(-91, 1, 20, 20))
+                    sendRelease(view.id, byteArrayOf(-91, 1, 20, 20))
                     stopPress()
                     ivFindCar = false
                     AppLog.d("Home", "release: find car")
                 }
                 R.id.iv_lock -> {
                     ivLock = false
-                    MyApplication.getInstance().sendDataToBle(byteArrayOf(-91, 1, 18, 18))
+                    sendRelease(view.id, byteArrayOf(-91, 1, 18, 18))
                     AppLog.d("Home", "release: lock")
                     stopPress()
                     shouldUpdateLokState = true
                     val lockImg = rootView!!.findViewById<View>(R.id.iv_lock) as ImageView
                     if (MyApplication.getInstance().lenzeSwitch.isLocked &&
-                        MyApplication.getInstance().lenzeSwitch.bleConnected == true
+                        MyApplication.getInstance().hasDeviceState && MyApplication.isConnected()
                     ) {
                         lockImg.setImageResource(R.drawable.iv_lock_src_red)
                     } else {
@@ -579,7 +615,7 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
                 R.id.iv_mute -> {
                     (rootView!!.findViewById<View>(R.id.iv_mute) as ImageView)
                         .setImageResource(R.drawable.iv_mute_src_press)
-                    MyApplication.getInstance().sendDataToBle(byteArrayOf(-91, 1, 19, 19))
+                    sendRelease(view.id, byteArrayOf(-91, 1, 19, 19))
                     stopPress()
                     ivMute = false
                     AppLog.d("Home", "release: mute")
@@ -587,20 +623,20 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
                 R.id.iv_start -> {
                     (rootView!!.findViewById<View>(R.id.iv_start) as ImageView)
                         .setBackgroundResource(R.drawable.iv_start1)
-                    MyApplication.getInstance().sendDataToBle(byteArrayOf(-91, 1, 22, 22))
+                    sendRelease(view.id, byteArrayOf(-91, 1, 22, 22))
                     stopPress()
                     AppLog.d("Home", "release: start")
                     ivStart = false
                 }
                 R.id.iv_unlock -> {
-                    MyApplication.getInstance().sendDataToBle(byteArrayOf(-91, 1, 17, 17))
+                    sendRelease(view.id, byteArrayOf(-91, 1, 17, 17))
                     ivUnlock = false
                     stopPress()
                     AppLog.d("Home", "release: unlock")
                     shouldUpdateLokState = true
                     val unlockImg = rootView!!.findViewById<View>(R.id.iv_unlock) as ImageView
                     if (!MyApplication.getInstance().lenzeSwitch.isLocked &&
-                        MyApplication.getInstance().lenzeSwitch.bleConnected == true
+                        MyApplication.getInstance().hasDeviceState && MyApplication.isConnected()
                     ) {
                         unlockImg.setImageResource(R.drawable.iv_unlock_src_red)
                     } else {
