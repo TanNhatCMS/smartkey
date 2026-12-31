@@ -69,9 +69,10 @@ class AppService : Service() {
                     val z = event.values[2]
                     if ((Math.abs(x) > 17.0f || Math.abs(y) > 17.0f || Math.abs(z) > 17.0f) && !shaking) {
                         shaking = true
-                        if (AppSetting.getInstance().isShakeOn) {
+                        val app = MyApplication.getInstance()
+                        if (AppSetting.getInstance().isShakeOn && app.hasDeviceState && MyApplication.isConnected()) {
                             vibrateShort()
-                            MyApplication.getInstance().onShakeClick()
+                            app.onShakeClick()
                         }
                         shaking = false
                     }

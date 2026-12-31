@@ -60,6 +60,7 @@ class MyApplication : Application() {
     private val handler = Handler(Looper.getMainLooper())
     private val handlerTimer = Handler(Looper.getMainLooper())
     private val sessionHandler = Handler(Looper.getMainLooper())
+    private val commandHandler = Handler(Looper.getMainLooper())
     @Volatile
     var hasDeviceState = false
         private set
@@ -130,7 +131,7 @@ class MyApplication : Application() {
 
     private fun cancelPendingWrites() {
         handlerTimer.removeCallbacksAndMessages(null)
-        sessionHandler.removeCallbacksAndMessages(null)
+        commandHandler.removeCallbacksAndMessages(null)
         enList.clear()
     }
 
@@ -143,6 +144,7 @@ class MyApplication : Application() {
         connectingInFlight = false
         notifyRetryCount = 0
         notifyRetryHandler.removeCallbacksAndMessages(null)
+        sessionHandler.removeCallbacksAndMessages(null)
         cancelPendingWrites()
         hasDeviceState = false
         batteryLevel = 0
@@ -157,8 +159,9 @@ class MyApplication : Application() {
         oldPwdString = ""
         passwordSaved = ""
         // Discard any transient key synchronized in the retired session.
-        if (AppSetting.getInstance().password.isNotBlank()) {
-            BleAesUtils.setNewKey(AppSetting.getInstance().password)
+        val localPassword = AppSetting.getInstance().password
+        if (localPassword.length == 6 && localPassword.all { it in '0'..'9' }) {
+            BleAesUtils.setNewKey(localPassword)
         }
         val oldListener = connectStatusListener
         connectStatusListener = null
@@ -170,6 +173,12 @@ class MyApplication : Application() {
 
     private fun postForConnection(token: BleSession.Token, delay: Long, action: () -> Unit) {
         sessionHandler.postDelayed({ if (isCurrentConnection(token)) action() }, delay)
+    }
+
+    private fun postCommandForConnection(token: BleSession.Token, delay: Long, action: () -> Unit) {
+        commandHandler.postDelayed({
+            if (isCurrentConnection(token) && hasDeviceState) action()
+        }, delay)
     }
 
     /** Subscribe notifications with a listener tied to one connection only. */
@@ -313,7 +322,16 @@ class MyApplication : Application() {
             }
             val syncDesc = BleLogStore.describe(value, BleLogStore.DIR_RX)
             BleLogStore.add(BleLogStore.DIR_RX, value, syncDesc)
+            val previousKey = BleAesUtils.KEY.copyOf()
             BleAesUtils.setNewKeyBytes(value[2], value[3], value[4], value[5])
+            if (!previousKey.contentEquals(BleAesUtils.KEY)) {
+                hasDeviceState = false
+                cancelPendingWrites()
+                EventBus.getDefault().post(MessageEvent(EventType.BT_UI_CHANGED, null))
+                activeConnectionToken()?.let { token ->
+                    postForConnection(token, 200L) { getDeviceState() }
+                }
+            }
             decryptErrorCount = 0
             pwdErrorNotified = false
             AppLog.i(
@@ -628,6 +646,7 @@ class MyApplication : Application() {
     }
 
     fun setPassword(passwordStrNew: String, pwdOldString: String, passwordSaved: String) {
+        if (activeConnectionToken() == null || !hasDeviceState) return
         if (passwordStrNew == "" || pwdOldString == "") {
             return
         }
@@ -746,11 +765,11 @@ class MyApplication : Application() {
             // Power on (ACC) = press ENGINE START twice on the device:
             // two full tap cycles (press 0x06 + release 0x16 each).
             sendEngineTap(token)
-            postForConnection(token, 450L) { sendEngineTap(token) }
+            postCommandForConnection(token, 450L) { sendEngineTap(token) }
             return
         }
         sendDataToBle(byteArrayOf(-91, 1, cmd.toByte(), cmd.toByte()))
-        postForConnection(token, 250L) {
+        postCommandForConnection(token, 250L) {
             val release = (cmd + 16).toByte()
             sendDataToBle(byteArrayOf(-91, 1, release, release))
         }
@@ -759,7 +778,7 @@ class MyApplication : Application() {
     private fun sendEngineTap(token: BleSession.Token) {
         if (!isCurrentConnection(token) || !hasDeviceState) return
         sendDataToBle(byteArrayOf(-91, 1, 6, 6))
-        postForConnection(token, 200L) { sendDataToBle(byteArrayOf(-91, 1, 22, 22)) }
+        postCommandForConnection(token, 200L) { sendDataToBle(byteArrayOf(-91, 1, 22, 22)) }
     }
 
     fun syncLocalPassword(pwd: String) {
@@ -868,7 +887,7 @@ class MyApplication : Application() {
                     pwdDefaultWarned = true
                     EventBus.getDefault().post(MessageEvent(EventType.BT_PWD_DEFAULT, null))
                 }
-                hasDeviceState = true
+                hasDeviceState = deviceMessages[2] == 1.toByte() || deviceMessages[2] == 2.toByte()
                 EventBus.getDefault().post(MessageEvent(EventType.BT_UI_CHANGED, null))
                 EventBus.getDefault().post(MessageEvent(EventType.BT_LOCK_CHANGE, null))
             }

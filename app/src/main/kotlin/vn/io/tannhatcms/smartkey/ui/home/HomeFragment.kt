@@ -605,7 +605,7 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
                     shouldUpdateLokState = true
                     val lockImg = rootView!!.findViewById<View>(R.id.iv_lock) as ImageView
                     if (MyApplication.getInstance().lenzeSwitch.isLocked &&
-                        MyApplication.getInstance().lenzeSwitch.bleConnected == true
+                        MyApplication.getInstance().hasDeviceState && MyApplication.isConnected()
                     ) {
                         lockImg.setImageResource(R.drawable.iv_lock_src_red)
                     } else {
@@ -636,7 +636,7 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
                     shouldUpdateLokState = true
                     val unlockImg = rootView!!.findViewById<View>(R.id.iv_unlock) as ImageView
                     if (!MyApplication.getInstance().lenzeSwitch.isLocked &&
-                        MyApplication.getInstance().lenzeSwitch.bleConnected == true
+                        MyApplication.getInstance().hasDeviceState && MyApplication.isConnected()
                     ) {
                         unlockImg.setImageResource(R.drawable.iv_unlock_src_red)
                     } else {
