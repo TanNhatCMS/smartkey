@@ -855,14 +855,21 @@ class MyApplication : Application() {
         return true
     }
 
-    fun requestPowerStateRefresh() {
+    /** Read only, shared by manual refresh and the unknown-ACC power button. */
+    fun requestPowerStateRefresh(): Boolean {
         if (activeConnectionToken() == null || !AppSetting.getInstance().hasUsableCredential ||
             pendingPowerAction != null
-        ) return
+        ) return false
         val now = android.os.SystemClock.elapsedRealtime()
-        if (lastPowerRefreshMs != 0L && now - lastPowerRefreshMs < 2000L) return
+        if (lastPowerRefreshMs != 0L && now - lastPowerRefreshMs < 2000L) return false
         lastPowerRefreshMs = now
-        getDeviceState()
+        return try {
+            getDeviceState()
+            true
+        } catch (e: RuntimeException) {
+            AppLog.w("BLE", "Manual status refresh could not be submitted")
+            false
+        }
     }
 
     private fun dispatchVerifiedPower(request: PendingPowerAction) {

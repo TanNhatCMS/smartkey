@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vehicle_status_refresh">Refresh</string>
+    <string name="vehicle_status_refresh_description">Refresh vehicle state</string>
+    <string name="vehicle_status_refresh_requested">Status requested; waiting for the device.</string>
+    <string name="vehicle_status_refresh_wait">Status refresh unavailable; wait a moment and retry.</string>
+</resources>

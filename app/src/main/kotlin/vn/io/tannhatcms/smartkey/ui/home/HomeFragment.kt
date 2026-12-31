@@ -101,6 +101,15 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
         root.findViewById<View>(R.id.iv_mute).setOnTouchListener(this)
         root.findViewById<View>(R.id.iv_start).setOnTouchListener(this)
         root.findViewById<View>(R.id.btn_power).setOnTouchListener(this)
+        root.findViewById<View>(R.id.btn_refresh_vehicle_state).setOnClickListener {
+            val app = MyApplication.getInstance()
+            val message = when {
+                app.activeConnectionToken() == null -> R.string.device_no_connect
+                app.requestPowerStateRefresh() -> R.string.vehicle_status_refresh_requested
+                else -> R.string.vehicle_status_refresh_wait
+            }
+            Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
+        }
         root.findViewById<View>(R.id.moto_car).setOnTouchListener(this)
         applyBikeImage(root.findViewById(R.id.moto_car) as ImageView)
         autoCheckBox = root.findViewById(R.id.auto_checkbox) as ImageView
