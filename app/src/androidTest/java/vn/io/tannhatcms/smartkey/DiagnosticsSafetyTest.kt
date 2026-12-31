@@ -49,6 +49,75 @@ class DiagnosticsSafetyTest {
     }
 
     @Test
+    fun safeDetailDoesNotExposeUnknownOrCredentialPayloads() {
+        BleLogStore.clear()
+        try {
+            // Synthetic battery telemetry; remaining bytes are deliberately not rendered.
+            val battery = byteArrayOf(0xB1.toByte(), 3, 12, 3, 80, 0x55, 0x66)
+            val secret = byteArrayOf(0xB0.toByte(), 4, 0x12, 0x34, 0x56, 0x78)
+            val unrelated = byteArrayOf(0x12, 0x34, 0x56)
+            BleLogStore.add(BleLogStore.DIR_RX, battery, "")
+            BleLogStore.add(BleLogStore.DIR_RX, secret, "")
+            BleLogStore.add(BleLogStore.DIR_RX, unrelated, "")
+            val items = BleLogStore.snapshot(false)
+            assertTrue(items[0].safePayload!!.startsWith("B1 03 0C 03 50"))
+            assertFalse(items[0].safePayload!!.contains("55 66"))
+            assertNull(items[1].safePayload)
+            assertNull(items[2].safePayload)
+            assertFalse(BleLogStore.exportText(false, true).contains("12 34 56"))
+            assertFalse(BleLogStore.exportText(false, false).contains("B1 03 0C"))
+        } finally { BleLogStore.clear() }
+    }
+
+    @Test
+    fun motorcycleStatusNeverClaimsDoorsOrAntiTheftAndLabelsPkeLevels() {
+        // Synthetic status only; the unknown motorcycle field is not interpreted.
+        val status = ByteArray(16)
+        status[0] = 0xA6.toByte()
+        status[1] = 8
+        status[2] = 2
+        status[3] = 1
+        status[4] = 1
+        status[5] = 1
+        status[6] = 1
+        status[7] = 1
+        status[8] = 0
+        status[9] = 9
+        val note = BleLogStore.describe(status, BleLogStore.DIR_RX)
+        assertTrue(note.contains("Đang khóa"))
+        assertTrue(note.contains("ACC tắt"))
+        assertTrue(note.contains("Mức PKE mở=0, khóa=9"))
+        assertFalse(note.contains("Cửa"))
+        assertFalse(note.contains("Chống trộm"))
+        status[5] = 0x7F
+        val unverified = BleLogStore.describe(status, BleLogStore.DIR_RX)
+        assertTrue(unverified.contains("Đang khóa"))
+        assertFalse(unverified.contains("Chống trộm"))
+    }
+
+    @Test
+    fun heartbeatsHaveSeparateBoundedHistoryAndDoNotEvictOtherLogs() {
+        BleLogStore.clear()
+        try {
+            BleLogStore.add(BleLogStore.DIR_TX, byteArrayOf(0xA6.toByte(), 0), "")
+            repeat(400) {
+                val seq = (it % 100).toByte()
+                val heartbeat = byteArrayOf(0xA9.toByte(), 1, seq, seq)
+                BleLogStore.add(BleLogStore.DIR_RX, heartbeat, "")
+            }
+            // Malformed heartbeat must stay in the actionable log.
+            BleLogStore.add(BleLogStore.DIR_RX, byteArrayOf(0xA9.toByte(), 1, 1, 2), "")
+            assertEquals(400L, BleLogStore.heartbeatCount())
+            assertEquals(2, BleLogStore.snapshot(false).size)
+            assertEquals(302, BleLogStore.snapshot(true).size)
+            assertEquals(BleLogStore.DIR_TX, BleLogStore.snapshot(false).first().dir)
+            assertFalse(BleLogStore.snapshot(false).last().heartbeat)
+            assertTrue(BleLogStore.snapshot(true).any { it.heartbeat && it.safePayload != null })
+        } finally { BleLogStore.clear() }
+        assertEquals(0L, BleLogStore.heartbeatCount())
+    }
+
+    @Test
     fun rotatedLogsRestoreAfterRestartAndCanBeCleared() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val directory = File(context.cacheDir, "log-test-${UUID.randomUUID()}")

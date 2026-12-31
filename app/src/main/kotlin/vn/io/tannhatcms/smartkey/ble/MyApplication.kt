@@ -318,7 +318,10 @@ class MyApplication : Application() {
                 }
                 val desc = BleLogStore.describe(decode, BleLogStore.DIR_RX)
                 BleLogStore.add(BleLogStore.DIR_RX, decode, desc)
-                AppLog.d("BLE", "RX size=${decode.size} ($desc)")
+                // Periodic heartbeat remains in the separate BLE trace without flooding app logs.
+                if (!BleLogStore.isHeartbeat(decode, BleLogStore.DIR_RX)) {
+                    AppLog.d("BLE", "RX size=${decode.size} ($desc)")
+                }
                 if (desc.contains("nghi sai key AES")) {
                     AppLog.w("BLE", "RX frame suspicious, size=${value.size}")
                 }
@@ -852,14 +855,21 @@ class MyApplication : Application() {
         return true
     }
 
-    fun requestPowerStateRefresh() {
+    /** Read only, shared by manual refresh and the unknown-ACC power button. */
+    fun requestPowerStateRefresh(): Boolean {
         if (activeConnectionToken() == null || !AppSetting.getInstance().hasUsableCredential ||
             pendingPowerAction != null
-        ) return
+        ) return false
         val now = android.os.SystemClock.elapsedRealtime()
-        if (lastPowerRefreshMs != 0L && now - lastPowerRefreshMs < 2000L) return
+        if (lastPowerRefreshMs != 0L && now - lastPowerRefreshMs < 2000L) return false
         lastPowerRefreshMs = now
-        getDeviceState()
+        return try {
+            getDeviceState()
+            true
+        } catch (e: RuntimeException) {
+            AppLog.w("BLE", "Manual status refresh could not be submitted")
+            false
+        }
     }
 
     private fun dispatchVerifiedPower(request: PendingPowerAction) {
@@ -992,12 +1002,8 @@ class MyApplication : Application() {
                 if (reportedAcc != ConfirmedSwitchState.UNKNOWN) {
                     lenzeSwitch.isAccIsOn = reportedAcc == ConfirmedSwitchState.ON
                 }
-                // Byte 4 is unused on motorcycles; preserve protocol offsets.
-                if (deviceMessages[5] == 2.toByte()) {
-                    lenzeSwitch.isShefang = true
-                } else if (deviceMessages[5] == 1.toByte()) {
-                    lenzeSwitch.isShefang = false
-                }
+                // Byte 4 is reserved and byte 5 has no verified motorcycle
+                // meaning. Do not infer doors or an anti-theft state from them.
                 reportedEngine = ConfirmedSwitchState.fromStatus(deviceMessages[6])
                 if (deviceMessages[6] == 2.toByte()) {
                     lenzeSwitch.isCarWoring = true

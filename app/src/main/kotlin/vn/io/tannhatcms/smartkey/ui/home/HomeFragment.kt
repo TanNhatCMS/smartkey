@@ -101,6 +101,15 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
         root.findViewById<View>(R.id.iv_mute).setOnTouchListener(this)
         root.findViewById<View>(R.id.iv_start).setOnTouchListener(this)
         root.findViewById<View>(R.id.btn_power).setOnTouchListener(this)
+        root.findViewById<View>(R.id.btn_refresh_vehicle_state).setOnClickListener {
+            val app = MyApplication.getInstance()
+            val message = when {
+                app.activeConnectionToken() == null -> R.string.device_no_connect
+                app.requestPowerStateRefresh() -> R.string.vehicle_status_refresh_requested
+                else -> R.string.vehicle_status_refresh_wait
+            }
+            Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
+        }
         root.findViewById<View>(R.id.moto_car).setOnTouchListener(this)
         applyBikeImage(root.findViewById(R.id.moto_car) as ImageView)
         autoCheckBox = root.findViewById(R.id.auto_checkbox) as ImageView
@@ -326,6 +335,7 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
         (root.findViewById<View>(R.id.state2) as TextView).text =
             getString(if (mySwitch.isLocked) R.string.state_locked else R.string.state_unlocked)
         val acc = app.confirmedAccState()
+        root.findViewById<vn.io.tannhatcms.smartkey.ui.views.HomeAccStatusView>(R.id.home_acc_badge).render(acc)
         (root.findViewById<View>(R.id.state3) as TextView).text = getString(
             when (acc) {
                 ConfirmedSwitchState.ON -> R.string.state_acc_on
@@ -340,8 +350,6 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
             contentDescription = powerLabel
             alpha = if (displayedPowerCommand == null) 0.5f else 1f
         }
-        (root.findViewById<View>(R.id.state5) as TextView).text =
-            getString(if (mySwitch.isShefang) R.string.state_armed else R.string.state_disarmed)
         (root.findViewById<View>(R.id.state6) as TextView).text =
             getString(when (app.confirmedEngineState()) {
                 ConfirmedSwitchState.ON -> R.string.state_engine_running
@@ -360,7 +368,7 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
         titleText.text = AppSetting.getInstance().logoString
             .ifEmpty { root.context.getString(R.string.app_name) }
         if (!app.hasDeviceState || app.activeConnectionToken() == null) {
-            for (id in intArrayOf(R.id.state2, R.id.state3, R.id.state5, R.id.state6, R.id.state7)) {
+            for (id in intArrayOf(R.id.state2, R.id.state3, R.id.state6, R.id.state7)) {
                 root.findViewById<View>(id).visibility = View.GONE
             }
             (root.findViewById<View>(R.id.iv_car_bg) as ImageView).setImageResource(R.drawable.car_bg1)
@@ -494,7 +502,7 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
             if (isMotoCar && MyApplication.getInstance().hasDeviceState && MyApplication.isConnected()) {
                 AppLog.d("Home", "long press: moto_car")
                 val root = rootView ?: return@postDelayed
-                for (id in intArrayOf(R.id.state2, R.id.state3, R.id.state5, R.id.state6, R.id.state7)) {
+                for (id in intArrayOf(R.id.state2, R.id.state3, R.id.state6, R.id.state7)) {
                     root.findViewById<View>(id).visibility = View.VISIBLE
                 }
             }

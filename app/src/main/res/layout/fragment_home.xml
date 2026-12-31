@@ -12,6 +12,48 @@
             <TextView android:textSize="20.0sp" android:textStyle="bold" android:textColor="@color/red" android:id="@id/text_pke" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="PKE" android:textAlignment="center" />
         </LinearLayout>
     </LinearLayout>
+    <LinearLayout
+        android:orientation="horizontal"
+        android:gravity="center"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp">
+        <vn.io.tannhatcms.smartkey.ui.views.HomeAccStatusView
+            android:id="@+id/home_acc_badge"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+        android:layout_height="wrap_content"
+        android:minHeight="36dp"
+        android:paddingStart="18dp"
+        android:paddingEnd="18dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp"
+        android:gravity="center"
+        android:textSize="16sp"
+        android:textStyle="bold"
+        android:textColor="#FFFFFF"
+        android:background="@drawable/bg_home_acc_unknown"
+        android:text="@string/state_acc_unknown" />
+        <TextView
+            android:id="@+id/btn_refresh_vehicle_state"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:layout_marginStart="8dp"
+            android:gravity="center"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textColor="#FFFFFF"
+            android:background="@drawable/bg_power_btn"
+            android:clickable="true"
+            android:focusable="true"
+            android:text="@string/vehicle_status_refresh"
+            android:contentDescription="@string/vehicle_status_refresh_description" />
+    </LinearLayout>
     <RelativeLayout android:layout_width="match_parent" android:layout_height="0.0dp" android:layout_marginTop="10.0dp" android:layout_weight="1.0">
         <ImageView android:id="@id/iv_car_bg" android:layout_width="400.0dp" android:layout_height="200.0dp" android:layout_marginTop="0.0dp" android:src="@drawable/car_bg1" android:layout_centerHorizontal="true" />
         <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent">
@@ -31,7 +73,6 @@
     <androidx.appcompat.widget.LinearLayoutCompat android:layout_width="wrap_content" android:layout_height="0.0dp">
         <TextView android:textColor="@color/white" android:id="@id/state2" android:visibility="invisible" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="状态2" />
         <TextView android:textColor="@color/white" android:id="@id/state3" android:visibility="invisible" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginLeft="6.0dp" android:text="状态3" />
-        <TextView android:textColor="@color/white" android:id="@id/state5" android:visibility="invisible" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginLeft="6.0dp" android:text="状态5" />
         <TextView android:textColor="@color/white" android:id="@id/state6" android:visibility="invisible" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginLeft="6.0dp" android:text="状态6" />
         <TextView android:textColor="@color/white" android:id="@id/state7" android:visibility="invisible" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginLeft="6.0dp" android:text="状态7" />
     </androidx.appcompat.widget.LinearLayoutCompat>

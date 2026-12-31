@@ -4,7 +4,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Redacted diagnostic ring buffer: directions, lengths, state and result, never raw payloads. */
+/** Redacted diagnostic buffers: retain only allowlisted non-sensitive decoded fields. */
 object BleLogStore {
 
     const val DIR_TX = "Gửi"
@@ -14,7 +14,10 @@ object BleLogStore {
         val time: Long,
         val dir: String,   // "Gửi" | "Nhận" | "SIM"
         val hex: String,
-        val note: String
+        val note: String,
+        val safePayload: String? = null,
+        val heartbeat: Boolean = false,
+        val order: Long = 0L
     )
 
     private fun isRx(dir: String): Boolean = dir == DIR_RX || dir == "RX"
@@ -22,30 +25,80 @@ object BleLogStore {
 
     private const val MAX = 300
     private val entries = ArrayDeque<Entry>()
+    private val heartbeats = ArrayDeque<Entry>()
+    private var nextOrder = 0L
+    private var heartbeatTotal = 0L
 
     @Synchronized
     fun add(dir: String, data: ByteArray, note: String) {
-        entries.addLast(
+        val heartbeat = isHeartbeat(data, dir)
+        val target = if (heartbeat) heartbeats else entries
+        if (heartbeat) heartbeatTotal++
+        target.addLast(
             Entry(
                 System.currentTimeMillis(), dir,
                 "payload hidden • ${data.size} B",
-                if (dir == "SIM") note else describe(data, dir)
+                if (dir == "SIM") note else describe(data, dir),
+                safePayload(data, dir), heartbeat, ++nextOrder
             )
         )
-        while (entries.size > MAX) entries.removeFirst()
+        while (target.size > MAX) target.removeFirst()
     }
 
     @Synchronized
-    fun snapshot(): List<Entry> = entries.toList()
+    fun snapshot(includeHeartbeat: Boolean = true): List<Entry> =
+        if (includeHeartbeat) (entries + heartbeats).sortedBy { it.order } else entries.toList()
 
     @Synchronized
-    fun clear() = entries.clear()
+    fun heartbeatCount(): Long = heartbeatTotal
 
-    /** Plain-text dump for sharing/exporting. */
-    fun exportText(): String {
+    @Synchronized
+    fun clear() {
+        entries.clear()
+        heartbeats.clear()
+        heartbeatTotal = 0
+    }
+
+    /** Plain-text dump mirrors the viewer; sensitive bytes are never retained. */
+    fun exportText(includeHeartbeat: Boolean = true, detail: Boolean = false): String {
         val fmt = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US)
-        return snapshot().joinToString("\n") { e ->
-            "${fmt.format(Date(e.time))} ${e.dir} | ${e.note} | ${e.hex}"
+        return snapshot(includeHeartbeat).joinToString("\n") { e ->
+            "${fmt.format(Date(e.time))} ${e.dir} | ${e.note} | ${if (detail) e.safePayload ?: e.hex else e.hex}"
+        }
+    }
+
+    /** Only structurally valid periodic receive frames are filtered. */
+    fun isHeartbeat(data: ByteArray, dir: String): Boolean =
+        isRx(dir) && data.size in listOf(4, 16) &&
+            data[0] == 0xA9.toByte() && data[1] == 1.toByte() && data[2] == data[3] &&
+            data.drop(4).all { it == 0.toByte() }
+
+    /**
+     * Never retain an arbitrary decoded frame: unknown, credential, pairing,
+     * naming and malformed payloads remain hidden. For telemetry show just
+     * fields with known meaning; reserved/trailing bytes are masked.
+     */
+    private fun safePayload(data: ByteArray, dir: String): String? {
+        if ((!isRx(dir) && !isTx(dir)) || data.size < 2) return null
+        val op = data[0].toInt() and 0xFF
+        val sub = data[1].toInt() and 0xFF
+        fun prefix(count: Int, mask: Set<Int> = emptySet()): String =
+            (0 until count).joinToString(" ") { i ->
+                if (i in mask) "**" else "%02X".format(Locale.US, data[i].toInt() and 0xFF)
+            } + if (data.size > count) " … (${data.size} B; remaining bytes hidden)" else ""
+        return when {
+            isHeartbeat(data, dir) -> prefix(4)
+            op == 0xB1 && isRx(dir) && sub == 3 && data.size >= 5 &&
+                BatteryReading.fromProprietary(data) != null -> prefix(5)
+            op == 0xB1 && isTx(dir) && sub == 0 && data.drop(2).all { it == 0.toByte() } -> prefix(2)
+            op == 0xA6 && isTx(dir) && sub == 0 && data.drop(2).all { it == 0.toByte() } -> prefix(2)
+            op == 0xA6 && isRx(dir) && data.size >= 10 && !describeFullState(data, dir).contains("Không rõ") &&
+                data[2].toInt() in 1..2 && data[3].toInt() in 0..2 -> prefix(10, if (data[5].toInt() in 0..2) setOf(4) else setOf(4, 5))
+            // Button/status frames can show only validated non-credential fields.
+            op == 0xA5 && sub == 1 && data.size >= 4 &&
+                data[2] == data[3] && data[2].toInt() in listOf(1, 2, 3, 4, 5, 6, 17, 18, 19, 20, 22) &&
+                data.drop(4).all { it == 0.toByte() } -> prefix(4)
+            else -> null
         }
     }
 
@@ -175,7 +228,7 @@ object BleLogStore {
         if (data.size < 4) return "Cài khoảng cách PKE"
         val openDist = data[2].toInt() and 0xFF
         val closeDist = data[3].toInt() and 0xFF
-        return "Cài khoảng cách PKE: Mở=$openDist, Khóa=$closeDist"
+        return "Cài mức PKE: Mở=$openDist, Khóa=$closeDist"
     }
 
     private fun describeFullState(data: ByteArray, dir: String): String {
@@ -185,15 +238,13 @@ object BleLogStore {
         if (data.size < 10) return "Trạng thái đầy đủ"
         val lock = data[2].toInt() and 0xFF
         val acc = data[3].toInt() and 0xFF
-        val door = data[4].toInt() and 0xFF
-        val alarm = data[5].toInt() and 0xFF
         val engine = data[6].toInt() and 0xFF
         val auto = data[7].toInt() and 0xFF
         val openDist = data[8].toInt() and 0xFF
         val closeDist = data[9].toInt() and 0xFF
 
-        val valid = (lock in 0..2) && (acc in 0..2) && (door in 0..2) &&
-            (alarm in 0..2) && (engine in 0..3) && (auto in 0..2)
+        val valid = (lock in 0..2) && (acc in 0..2) &&
+            (engine in 0..3) && (auto in 0..2)
         if (!valid) {
             return "Không rõ 0xA6 (nghi sai key AES)"
         }
@@ -207,14 +258,6 @@ object BleLogStore {
             1 -> parts.add("ACC tắt")
             2 -> parts.add("ACC bật")
         }
-        when (door) {
-            1 -> parts.add("Cửa đóng")
-            2 -> parts.add("Cửa mở")
-        }
-        when (alarm) {
-            1 -> parts.add("Chống trộm tắt")
-            2 -> parts.add("Chống trộm bật")
-        }
         when (engine) {
             1 -> parts.add("Máy tắt")
             2 -> parts.add("Đang nổ máy")
@@ -224,8 +267,8 @@ object BleLogStore {
             1 -> parts.add("PKE bật")
             2 -> parts.add("PKE tắt")
         }
-        if (openDist > 0 || closeDist > 0) {
-            parts.add("KC mở=$openDist/khóa=$closeDist")
+        if (openDist in 0..9 && closeDist in 0..9) {
+            parts.add("Mức PKE mở=$openDist, khóa=$closeDist")
         }
         return if (parts.isEmpty()) "Trạng thái đầy đủ" else "Trạng thái: ${parts.joinToString(" | ")}"
     }

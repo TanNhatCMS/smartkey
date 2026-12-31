@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vehicle_status_refresh">Làm mới</string>
+    <string name="vehicle_status_refresh_description">Làm mới trạng thái xe</string>
+    <string name="vehicle_status_refresh_requested">Đã yêu cầu trạng thái, đang chờ khóa phản hồi.</string>
+    <string name="vehicle_status_refresh_wait">Chưa thể làm mới trạng thái; vui lòng đợi một chút.</string>
+</resources>

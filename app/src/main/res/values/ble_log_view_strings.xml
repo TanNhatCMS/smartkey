@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="blelog_show_details">Show detailed non-sensitive payload</string>
+    <string name="blelog_show_heartbeat">Show periodic heartbeat</string>
+    <string name="blelog_heartbeat_count">Heartbeats received: %1$d (separate history)</string>
+</resources>
