@@ -70,7 +70,7 @@ class QuickActionAuthorizationTest {
 
     @Test
     fun biometricPolicyAppliesToEngineAndPowerAndIsRechecked() {
-        for (cmd in listOf(MyApplication.CMD_ENGINE, MyApplication.CMD_POWER)) {
+        for (cmd in listOf(MyApplication.CMD_ENGINE, MyApplication.CMD_POWER, MyApplication.CMD_POWER_OFF)) {
             val noAuth = request(cmd, biometric = true)
             noAuth.confirm()
             assertFalse(noAuth.consume(target, true, true, false, true))
@@ -136,7 +136,7 @@ class QuickActionAuthorizationTest {
         val stale = request()
         stale.confirm()
         assertFalse(stale.consume(target, true, true, false, false))
-        for (cmd in listOf(MyApplication.CMD_ENGINE, MyApplication.CMD_POWER)) {
+        for (cmd in listOf(MyApplication.CMD_ENGINE, MyApplication.CMD_POWER, MyApplication.CMD_POWER_OFF)) {
             val noAuth = request(cmd, biometric = true)
             noAuth.confirm()
             assertFalse(noAuth.consume(target, true, true, true, true))

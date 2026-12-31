@@ -53,6 +53,13 @@ class MyApplication : Application() {
     private var pwdErrorNotified = false
 
     private data class PendingWrite(val session: BleSession.Token, val data: ByteArray)
+    private data class PendingPowerAction(val session: BleSession.Token, val command: Int, var awaitingState: Boolean = true)
+
+    // Device reports, not debug/UI values, authorize ACC changes.
+    @Volatile private var reportedAcc = ConfirmedSwitchState.UNKNOWN
+    @Volatile private var reportedEngine = ConfirmedSwitchState.UNKNOWN
+    private var pendingPowerAction: PendingPowerAction? = null
+    private var lastPowerRefreshMs = 0L
 
     private val sessions = BleSession()
     private var connectStatusListener: BleConnectStatusListener? = null
@@ -132,6 +139,10 @@ class MyApplication : Application() {
     private fun cancelPendingWrites() {
         handlerTimer.removeCallbacksAndMessages(null)
         commandHandler.removeCallbacksAndMessages(null)
+        pendingPowerAction = null
+        lastPowerRefreshMs = 0L
+        reportedAcc = ConfirmedSwitchState.UNKNOWN
+        reportedEngine = ConfirmedSwitchState.UNKNOWN
         enList.clear()
     }
 
@@ -742,16 +753,95 @@ class MyApplication : Application() {
         }
     }
 
-    fun sendQuickCommand(cmd: Int) {
-        val token = activeConnectionToken() ?: return
-        if (!hasDeviceState) return
-        if (cmd == CMD_POWER) {
-            // Power on (ACC) = press ENGINE START twice on the device:
-            // two full tap cycles (press 0x06 + release 0x16 each).
-            sendEngineTap(token)
-            postCommandForConnection(token, 450L) { sendEngineTap(token) }
+    fun confirmedAccState(): ConfirmedSwitchState =
+        if (hasDeviceState && activeConnectionToken() != null) reportedAcc
+        else ConfirmedSwitchState.UNKNOWN
+
+    fun confirmedEngineState(): ConfirmedSwitchState =
+        if (hasDeviceState && activeConnectionToken() != null) reportedEngine
+        else ConfirmedSwitchState.UNKNOWN
+
+    fun powerCommandForDisplay(): Int? = AccPowerPolicy.displayedCommand(confirmedAccState())
+
+    fun canDispatchQuickCommand(cmd: Int): Boolean {
+        if (!isQuickCommand(cmd) || !AppSetting.getInstance().hasUsableCredential ||
+            !hasDeviceState || activeConnectionToken() == null
+        ) return false
+        return !AccPowerPolicy.isPowerCommand(cmd) ||
+            (pendingPowerAction == null && AccPowerPolicy.canDispatch(cmd, reportedAcc, reportedEngine))
+    }
+
+    fun sendQuickCommand(cmd: Int): Boolean {
+        val token = activeConnectionToken() ?: return false
+        if (!canDispatchQuickCommand(cmd) || !isCurrentConnection(token)) return false
+        if (!AccPowerPolicy.isPowerCommand(cmd)) {
+            sendButtonTap(token, cmd)
+            return true
+        }
+        val request = PendingPowerAction(token, cmd)
+        pendingPowerAction = request
+        // Read current state before a power mutation; a stale tap must never
+        // be reinterpreted as the opposite direction.
+        getDeviceState()
+        postForConnection(token, 2200L) {
+            if (pendingPowerAction === request && request.awaitingState) {
+                pendingPowerAction = null
+                reportedAcc = ConfirmedSwitchState.UNKNOWN
+                AppLog.w("BLE", "Power request cancelled: no fresh status")
+                EventBus.getDefault().post(MessageEvent(EventType.BT_UI_CHANGED, null))
+            }
+        }
+        return true
+    }
+
+    fun requestPowerStateRefresh() {
+        if (activeConnectionToken() == null || !AppSetting.getInstance().hasUsableCredential ||
+            pendingPowerAction != null
+        ) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (lastPowerRefreshMs != 0L && now - lastPowerRefreshMs < 2000L) return
+        lastPowerRefreshMs = now
+        getDeviceState()
+    }
+
+    private fun dispatchVerifiedPower(request: PendingPowerAction) {
+        val token = request.session
+        val cmd = request.command
+        if (pendingPowerAction !== request || !isCurrentConnection(token) || !hasDeviceState ||
+            !AccPowerPolicy.canDispatch(cmd, reportedAcc, reportedEngine)
+        ) {
+            pendingPowerAction = null
+            AppLog.w("BLE", "Power request cancelled: state changed or unavailable")
             return
         }
+        request.awaitingState = false
+        if (cmd == CMD_POWER) {
+            sendEngineTap(token)
+            postCommandForConnection(token, 450L) {
+                if (pendingPowerAction === request &&
+                    AccPowerPolicy.canDispatch(cmd, reportedAcc, reportedEngine)
+                ) sendEngineTap(token)
+            }
+        } else {
+            val wireCommand = AccPowerPolicy.powerOffWireCommand(reportedAcc, reportedEngine)
+                ?: run { pendingPowerAction = null; return }
+            sendButtonTap(token, wireCommand)
+        }
+        // Only one bounded status refresh; never automatically repeat a mutation.
+        postForConnection(token, 1200L) {
+            if (pendingPowerAction === request) getDeviceState()
+        }
+        postForConnection(token, 4000L) {
+            if (pendingPowerAction === request) {
+                pendingPowerAction = null
+                reportedAcc = ConfirmedSwitchState.UNKNOWN
+                EventBus.getDefault().post(MessageEvent(EventType.BT_UI_CHANGED, null))
+            }
+        }
+    }
+
+    private fun sendButtonTap(token: BleSession.Token, cmd: Int) {
+        if (!isCurrentConnection(token) || !hasDeviceState) return
         sendDataToBle(byteArrayOf(-91, 1, cmd.toByte(), cmd.toByte()))
         postCommandForConnection(token, 250L) {
             val release = (cmd + 16).toByte()
@@ -840,21 +930,17 @@ class MyApplication : Application() {
                 } else if (deviceMessages[2] == 1.toByte()) {
                     lenzeSwitch.isLocked = false
                 }
-                if (deviceMessages[3] == 2.toByte()) {
-                    lenzeSwitch.isAccIsOn = true
-                } else if (deviceMessages[3] == 1.toByte()) {
-                    lenzeSwitch.isAccIsOn = false
+                reportedAcc = ConfirmedSwitchState.fromStatus(deviceMessages[3])
+                if (reportedAcc != ConfirmedSwitchState.UNKNOWN) {
+                    lenzeSwitch.isAccIsOn = reportedAcc == ConfirmedSwitchState.ON
                 }
-                if (deviceMessages[4] == 2.toByte()) {
-                    lenzeSwitch.isCarDoorIsopen = true
-                } else if (deviceMessages[4] == 1.toByte()) {
-                    lenzeSwitch.isCarDoorIsopen = false
-                }
+                // Byte 4 is unused on motorcycles; preserve protocol offsets.
                 if (deviceMessages[5] == 2.toByte()) {
                     lenzeSwitch.isShefang = true
                 } else if (deviceMessages[5] == 1.toByte()) {
                     lenzeSwitch.isShefang = false
                 }
+                reportedEngine = ConfirmedSwitchState.fromStatus(deviceMessages[6])
                 if (deviceMessages[6] == 2.toByte()) {
                     lenzeSwitch.isCarWoring = true
                 } else if (deviceMessages[6] != 1.toByte()) {
@@ -876,6 +962,14 @@ class MyApplication : Application() {
                     EventBus.getDefault().post(MessageEvent(EventType.BT_PWD_DEFAULT, null))
                 }
                 hasDeviceState = deviceMessages[2] == 1.toByte() || deviceMessages[2] == 2.toByte()
+                val pending = pendingPowerAction
+                if (pending != null) {
+                    if (pending.awaitingState) {
+                        dispatchVerifiedPower(pending)
+                    } else if (hasDeviceState && isCurrentConnection(pending.session) &&
+                        AccPowerPolicy.targetReached(pending.command, reportedAcc)
+                    ) pendingPowerAction = null
+                }
                 EventBus.getDefault().post(MessageEvent(EventType.BT_UI_CHANGED, null))
                 EventBus.getDefault().post(MessageEvent(EventType.BT_LOCK_CHANGE, null))
             }
@@ -930,6 +1024,9 @@ class MyApplication : Application() {
         const val CMD_FIND = 4
         const val CMD_POWER = 5
         const val CMD_ENGINE = 6
+        // Logical UI command; never serialized as a protocol byte.
+        const val CMD_POWER_OFF = 100
+        fun isQuickCommand(cmd: Int): Boolean = cmd in CMD_UNLOCK..CMD_ENGINE || cmd == CMD_POWER_OFF
 
         private var appInstance: MyApplication? = null
 

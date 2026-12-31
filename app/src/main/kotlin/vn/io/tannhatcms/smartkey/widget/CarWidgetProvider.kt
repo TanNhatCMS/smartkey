@@ -9,6 +9,8 @@ import android.widget.RemoteViews
 import vn.io.tannhatcms.smartkey.WidgetActionActivity
 import vn.io.tannhatcms.smartkey.R
 import vn.io.tannhatcms.smartkey.ble.MyApplication
+import vn.io.tannhatcms.smartkey.ble.AccPowerPolicy
+import vn.io.tannhatcms.smartkey.ble.ConfirmedSwitchState
 import vn.io.tannhatcms.smartkey.log.AppLog
 
 /** Home-screen widget: lock/ACC/engine/mode status + 5 command buttons. */
@@ -73,14 +75,18 @@ class CarWidgetProvider : AppWidgetProvider() {
                 if (sw.isLocked) R.string.widget_status_lock_on
                 else R.string.widget_status_lock_off
             )
-            val acc = if (sw == null) unknown else context.getString(
-                if (sw.isAccIsOn) R.string.widget_status_acc_on
-                else R.string.widget_status_acc_off
-            )
-            val engine = if (sw == null) unknown else context.getString(
-                if (sw.isCarWoring) R.string.widget_status_engine_on
-                else R.string.widget_status_engine_off
-            )
+            val accState = app?.confirmedAccState() ?: ConfirmedSwitchState.UNKNOWN
+            val acc = when (accState) {
+                ConfirmedSwitchState.ON -> context.getString(R.string.widget_status_acc_on)
+                ConfirmedSwitchState.OFF -> context.getString(R.string.widget_status_acc_off)
+                ConfirmedSwitchState.UNKNOWN -> unknown
+            }
+            val powerCommand = app?.powerCommandForDisplay()
+            val engine = when (app?.confirmedEngineState()) {
+                ConfirmedSwitchState.ON -> context.getString(R.string.widget_status_engine_on)
+                ConfirmedSwitchState.OFF -> context.getString(R.string.widget_status_engine_off)
+                else -> unknown
+            }
             val mode = if (sw == null) unknown else context.getString(
                 if (sw.isAutoOpenAndClose) R.string.widget_status_mode_auto
                 else R.string.widget_status_mode_manual
@@ -91,13 +97,21 @@ class CarWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.widget_state_acc, acc)
             views.setTextViewText(R.id.widget_state_engine, engine)
             views.setTextViewText(R.id.widget_state_mode, mode)
+            val powerLabel = context.getString(AccPowerPolicy.labelRes(powerCommand))
+            views.setTextViewText(R.id.widget_power_label, powerLabel)
+            views.setContentDescription(R.id.widget_btn_power, powerLabel)
 
             views.setOnClickPendingIntent(R.id.widget_btn_lock, WidgetActionActivity.pendingIntent(context, MyApplication.CMD_LOCK, 10))
             views.setOnClickPendingIntent(R.id.widget_btn_unlock, WidgetActionActivity.pendingIntent(context, MyApplication.CMD_UNLOCK, 11))
             views.setOnClickPendingIntent(R.id.widget_btn_find, WidgetActionActivity.pendingIntent(context, MyApplication.CMD_FIND, 12))
             views.setOnClickPendingIntent(R.id.widget_btn_mute, WidgetActionActivity.pendingIntent(context, MyApplication.CMD_MUTE, 13))
             views.setOnClickPendingIntent(R.id.widget_btn_start, WidgetActionActivity.pendingIntent(context, MyApplication.CMD_ENGINE, 14))
-            views.setOnClickPendingIntent(R.id.widget_btn_power, WidgetActionActivity.pendingIntent(context, MyApplication.CMD_POWER, 15))
+            views.setOnClickPendingIntent(
+                R.id.widget_btn_power,
+                powerCommand?.let {
+                    WidgetActionActivity.pendingIntent(context, it, if (it == MyApplication.CMD_POWER_OFF) 16 else 15)
+                }
+            )
 
             try {
                 manager.updateAppWidget(appWidgetId, views)

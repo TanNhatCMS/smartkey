@@ -46,7 +46,7 @@ open class QuickActionActivity : FragmentActivity() {
         }
 
         val cmd = resolveCommand(intent)
-        if (cmd !in MyApplication.CMD_UNLOCK..MyApplication.CMD_ENGINE || !MyApplication.isCreated) {
+        if (!MyApplication.isQuickCommand(cmd) || !MyApplication.isCreated) {
             AppLog.w("QuickAction", "ignored invalid request")
             finish()
             return
@@ -55,7 +55,7 @@ open class QuickActionActivity : FragmentActivity() {
         val setting = AppSetting.getInstance()
         val app = MyApplication.getInstance()
         val token = app.activeConnectionToken()
-        if (!isDeviceUnlocked() || setting.bindMac.isBlank() || token == null || !app.hasDeviceState) {
+        if (!isDeviceUnlocked() || setting.bindMac.isBlank() || token == null || !app.canDispatchQuickCommand(cmd)) {
             unavailable()
             return
         }
@@ -102,7 +102,8 @@ open class QuickActionActivity : FragmentActivity() {
         if (isFinishing || isDestroyed || authorization !== request ||
             !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) ||
             !MyApplication.isCreated || !isDeviceUnlocked() || !isBoundDeviceConnected() ||
-            connectionToken?.let { MyApplication.getInstance().isCurrentConnection(it) } != true
+            connectionToken?.let { MyApplication.getInstance().isCurrentConnection(it) } != true ||
+            !MyApplication.getInstance().canDispatchQuickCommand(cmd)
         ) {
             unavailable()
             return
@@ -165,7 +166,10 @@ open class QuickActionActivity : FragmentActivity() {
             return
         }
         try {
-            MyApplication.getInstance().sendQuickCommand(cmd)
+            if (!MyApplication.getInstance().sendQuickCommand(cmd)) {
+                unavailable()
+                return
+            }
         } catch (e: RuntimeException) {
             unavailable()
             return
@@ -226,6 +230,7 @@ open class QuickActionActivity : FragmentActivity() {
             MyApplication.CMD_FIND -> R.string.shortcut_find
             MyApplication.CMD_MUTE -> R.string.widget_mute
             MyApplication.CMD_POWER -> R.string.shortcut_power
+            MyApplication.CMD_POWER_OFF -> R.string.shortcut_power_off
             MyApplication.CMD_ENGINE -> R.string.shortcut_engine
             else -> R.string.app_name
         }
@@ -245,7 +250,7 @@ open class QuickActionActivity : FragmentActivity() {
                         is String -> raw.toIntOrNull()
                         else -> null
                     } ?: return -1
-                    if (cmd !in MyApplication.CMD_UNLOCK..MyApplication.CMD_ENGINE) return -1
+                    if (!MyApplication.isQuickCommand(cmd)) return -1
                     candidates.add(cmd)
                 }
                 intent.data?.let { uri ->

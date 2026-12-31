@@ -137,6 +137,11 @@
     <string name="batt_opt_msg">Cho phép bdb-car chạy không bị tối ưu pin để tự kết nối lại xe và tự khóa khi bạn đi xa.</string>
     <string name="batt_opt_ok">Cho phép</string>
     <string name="shortcut_power">Mở nguồn</string>
+    <string name="shortcut_power_off">Tắt nguồn</string>
+    <string name="shortcut_power_unknown">Nguồn</string>
+    <string name="state_acc_unknown">ACC chưa xác định</string>
+    <string name="state_engine_unknown">Máy chưa xác định</string>
+    <string name="power_state_unavailable">ACC chưa được xác nhận, máy báo đang nổ hoặc đang chờ phản hồi nguồn.</string>
     <string name="settings_section_control">KẾT NỐI &amp; KHÓA XE</string>
     <string name="settings_section_security">BẢO MẬT</string>
     <string name="settings_section_utils">TIỆN ÍCH</string>
@@ -168,8 +173,6 @@
     <string name="state_unlocked">Đang mở khóa</string>
     <string name="state_acc_on">ACC bật</string>
     <string name="state_acc_off">ACC tắt</string>
-    <string name="state_door_open">Cửa mở</string>
-    <string name="state_door_closed">Cửa đóng</string>
     <string name="state_armed">Đang chống trộm</string>
     <string name="state_disarmed">Đã tắt chống trộm</string>
     <string name="state_engine_running">Xe đang nổ máy</string>

@@ -30,6 +30,7 @@ import vn.io.tannhatcms.smartkey.ble.BleSession
 import vn.io.tannhatcms.smartkey.ble.EventType
 import vn.io.tannhatcms.smartkey.ble.MessageEvent
 import vn.io.tannhatcms.smartkey.ble.MyApplication
+import vn.io.tannhatcms.smartkey.ble.AccPowerPolicy
 import vn.io.tannhatcms.smartkey.log.AppLog
 import org.greenrobot.eventbus.EventBus
 import org.greenrobot.eventbus.Subscribe
@@ -256,12 +257,24 @@ class AppService : Service() {
             val f = getFileStreamPath("bike_custom.jpg")
             if (f.exists()) f.lastModified() else 0L
         } else 0L
-        return "${notificationText()}|${notificationSmallIconRes()}|$mode|$customStamp"
+        return "${notificationText()}|${notificationSmallIconRes()}|$mode|$customStamp|${powerCommandForNotification()}"
     }
+
+    private fun powerCommandForNotification(): Int? =
+        if (MyApplication.isCreated) MyApplication.getInstance().powerCommandForDisplay() else null
 
     @Suppress("DEPRECATION")
     private fun buildNotification(): Notification {
         val text = notificationText()
+        val powerCommand = powerCommandForNotification()
+        val powerIntent = if (powerCommand != null) {
+            actionIntent(powerCommand, if (powerCommand == MyApplication.CMD_POWER_OFF) 5 else 4)
+        } else {
+            PendingIntent.getActivity(
+                this, 1006, Intent(this, MainActivity::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
 
         // Small icon: Wave selected -> the bike PNG (Samsung OneUI renders the
         // colored bike; stock Android renders its alpha as a white silhouette).
@@ -291,7 +304,7 @@ class AppService : Service() {
             )
             .addAction(R.drawable.ic_act_unlock, getString(R.string.shortcut_unlock), actionIntent(MyApplication.CMD_UNLOCK, 2))
             .addAction(R.drawable.ic_act_lock, getString(R.string.shortcut_lock), actionIntent(MyApplication.CMD_LOCK, 1))
-            .addAction(R.drawable.ic_act_power, getString(R.string.shortcut_power), actionIntent(MyApplication.CMD_POWER, 4))
+            .addAction(R.drawable.ic_act_power, getString(AccPowerPolicy.labelRes(powerCommand)), powerIntent)
             .addAction(R.drawable.ic_act_find, getString(R.string.widget_find), actionIntent(MyApplication.CMD_FIND, 3))
             // MediaStyle để 3 nút thao tác hiện thành icon ở hàng nút nhanh.
             // androidx.media deprecated nhưng chưa có bản thay thế nào không cần MediaSession (media3).
