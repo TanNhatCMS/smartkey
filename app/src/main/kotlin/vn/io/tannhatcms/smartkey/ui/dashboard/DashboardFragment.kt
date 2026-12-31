@@ -196,6 +196,14 @@ class DashboardFragment : Fragment() {
             EventBus.getDefault().post(vn.io.tannhatcms.smartkey.ble.MessageEvent(vn.io.tannhatcms.smartkey.ble.EventType.BT_UI_CHANGED, null))
         }
 
+        val batteryRow = root.findViewById<View>(R.id.row_battery_check)
+        val batteryCheck = root.findViewById<View>(R.id.checkbox_battery_check) as CompoundButton
+        batteryCheck.isChecked = AppSetting.getInstance().isBatteryCheckOn
+        batteryCheck.setOnCheckedChangeListener { _, checked ->
+            AppSetting.getInstance().setBooleanPref("isBatteryCheckOn", checked)
+        }
+        batteryRow.setOnClickListener { batteryCheck.toggle() }
+
         val controlsRow = root.findViewById<View>(R.id.row_device_controls)
         val controlsCheck = root.findViewById<View>(R.id.checkbox_device_controls) as CompoundButton
         if (!vn.io.tannhatcms.smartkey.SmartKeyControlsService.isSupported()) {
@@ -343,10 +351,15 @@ class DashboardFragment : Fragment() {
         }
 
         root.findViewById<TextView>(R.id.tv_header_battery)?.apply {
-            if (connected && app.hasBattery && app.batteryV.isNotBlank()) {
-                text = "${app.batteryV}V • ${app.batteryLevel}%"
+            val parts = listOfNotNull(
+                app.batteryV.takeIf { it.isNotBlank() }?.let { "${it}V" },
+                app.batteryLevel?.let { "${it}%" }
+            )
+            if (connected && parts.isNotEmpty()) {
+                text = parts.joinToString(" • ")
                 visibility = View.VISIBLE
             } else {
+                text = ""
                 visibility = View.GONE
             }
         }

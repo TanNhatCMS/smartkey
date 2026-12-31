@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.widget.Toast
 import vn.io.tannhatcms.smartkey.R
 import androidx.appcompat.app.AppCompatDelegate
@@ -40,9 +41,14 @@ class MyApplication : Application() {
     @JvmField
     var bleDeviceHashMap: LinkedHashMap<String, SearchResult> = LinkedHashMap()
 
-    var batteryLevel = 0
-    var hasBattery = false
-    var batteryV = ""
+    private var batteryReading = BatteryReading()
+    val batteryLevel: Int? get() = batteryReading.level
+    val batteryV: String get() = batteryReading.voltage.orEmpty()
+    val hasBattery: Boolean get() = batteryReading.hasReading
+    private val batteryPoll = BatteryPollState()
+    private var standardBatteryReadInFlight = false
+    private var standardBatteryReadPending = false
+    private var batterySettingGeneration = 0L
     var isShowPwdTip = false
     var newPwdString = ""
     var oldPwdString = ""
@@ -158,9 +164,11 @@ class MyApplication : Application() {
         sessionHandler.removeCallbacksAndMessages(null)
         cancelPendingWrites()
         hasDeviceState = false
-        batteryLevel = 0
-        hasBattery = false
-        batteryV = ""
+        batteryReading = BatteryReading()
+        batteryPoll.reset()
+        standardBatteryReadInFlight = false
+        standardBatteryReadPending = false
+        batterySettingGeneration++
         lenzeSwitch = LenzeSwitch()
         pwdDefaultWarned = false
         pwdErrorNotified = false
@@ -208,8 +216,11 @@ class MyApplication : Application() {
                 override fun onResponse(code: Int) {
                     if (!isCurrentSession(token)) return
                     bleNotifyResponse.onResponse(code)
-                    if (code == 0) {
-                        getDeviceBattery()
+                    if (code == 0 && isCurrentConnection(token)) {
+                        val batteryEnabled = AppSetting.getInstance().isBatteryCheckOn
+                        batteryPoll.startSession(SystemClock.elapsedRealtime(), batteryEnabled)
+                        standardBatteryReadPending = batteryEnabled
+                        pollBatteryIfDue()
                         postForConnection(token, 200L) { getDeviceState() }
                         postForConnection(token, 1200L) { getPwd(); getDeviceState() }
                         postForConnection(token, 2000L) { getPwd() }
@@ -285,17 +296,13 @@ class MyApplication : Application() {
             }
             if (value[0] != (-80).toByte() || value[1] != 4.toByte()) {
                 if (value[0] == (-79).toByte() && value[1] == 3.toByte()) {
-                    val level = value.getOrNull(4)?.toInt()?.and(0xFF) ?: 0
-                    val batteryInt1 = value.getOrNull(2)?.toInt()?.and(0xFF) ?: 0
-                    val batteryInt2 = value.getOrNull(3)?.toInt()?.and(0xFF) ?: 0
+                    val sample = BatteryReading.fromProprietary(value)
                     val batteryDesc = BleLogStore.describe(value, BleLogStore.DIR_RX)
                     AppLog.i("BLE", "pin nhận: $batteryDesc | size=${value.size}")
                     BleLogStore.add(BleLogStore.DIR_RX, value, batteryDesc)
-                    batteryLevel = level
-                    if (batteryInt1 > 0 || batteryInt2 > 0 || batteryLevel > 0) {
-                        hasBattery = true
-                        batteryV = "$batteryInt1.$batteryInt2"
-                        EventBus.getDefault().post(MessageEvent(EventType.BT_BATTERY_GET, null))
+                    if (AppSetting.getInstance().isBatteryCheckOn) {
+                        batteryPoll.onNotification(SystemClock.elapsedRealtime(), sample != null)
+                        sample?.let { updateBattery(it) }
                     }
                     return
                 }
@@ -382,9 +389,7 @@ class MyApplication : Application() {
     private val runnable222 = object : Runnable {
         override fun run() {
             checkBluetooth()
-            if (isConnected()) {
-                getBatteryV()
-            }
+            pollBatteryIfDue()
             handler.postDelayed(this, 2000L)
         }
     }
@@ -480,50 +485,103 @@ class MyApplication : Application() {
         }
     }
 
-    fun getDeviceBattery() {
-        val token = activeConnectionToken() ?: return
-        bluetoothClient!!.read(
-            token.mac,
-            UUID.fromString("0000180F-0000-1000-8000-00805f9b34fb"),
-            UUID.fromString("00002a19-0000-1000-8000-00805f9b34fb"),
-            object : BleReadResponse {
-                override fun onResponse(code: Int, data: ByteArray?) {
-                    if (!isCurrentConnection(token)) return
-                    if (code != 0 || data == null || data.isEmpty()) {
-                        AppLog.d("BLE", "battery 2A19 read skip code=$code size=${data?.size ?: 0}")
-                        return
-                    }
-                    val level = data[0].toInt() and 0xFF
-                    AppLog.i("BLE", "battery 2A19 read level=$level")
-                    batteryLevel = level
-                    if (batteryLevel > 0) {
-                        hasBattery = true
-                        EventBus.getDefault().post(MessageEvent(EventType.BT_BATTERY_GET, null))
-                    }
-                }
-            }
-        )
+    /** Setting changes run on the main looper, as do BLE callbacks and polling. */
+    internal fun onBatteryCheckChanged(enabled: Boolean) {
+        batterySettingGeneration++
+        batteryPoll.setEnabled(SystemClock.elapsedRealtime(), enabled)
+        standardBatteryReadPending = enabled
+        batteryReading = BatteryReading()
+        EventBus.getDefault().post(MessageEvent(EventType.BT_BATTERY_GET, null))
+        if (enabled) pollBatteryIfDue()
     }
 
-    fun getBatteryV() {
-        val token = activeConnectionToken() ?: return
-        val ctrData = byteArrayOf(-79, 0, 0)
-        bluetoothClient!!.write(
-            token.mac,
-            UUID.fromString("0000FFE0-0000-1000-8000-00805f9b34fb"),
-            UUID.fromString("0000FFE2-0000-1000-8000-00805f9b34fb"),
-            ctrData,
-            object : BleWriteResponse {
-                override fun onResponse(code: Int) {
-                    if (!isCurrentConnection(token)) return
-                    if (code == 0) {
-                        AppLog.d("BLE", "write ok: getBatteryV")
-                    } else {
-                        AppLog.w("BLE", "write failed: getBatteryV code=$code")
+    private fun updateBattery(sample: BatteryReading) {
+        val updated = batteryReading.merge(sample)
+        if (updated == batteryReading) return
+        batteryReading = updated
+        EventBus.getDefault().post(MessageEvent(EventType.BT_BATTERY_GET, null))
+    }
+
+    /** Debug simulator only; no BLE read/write is performed. */
+    internal fun simulateBattery(level: Int, voltage: String) {
+        if (AppSetting.getInstance().isBatteryCheckOn) {
+            batteryReading = batteryReading.merge(BatteryReading(voltage, level.takeIf { it in 0..100 }))
+        }
+    }
+
+    private fun getDeviceBattery(token: BleSession.Token) {
+        if (!AppSetting.getInstance().isBatteryCheckOn ||
+            !isCurrentConnection(token) || standardBatteryReadInFlight) return
+        standardBatteryReadInFlight = true
+        val generation = batterySettingGeneration
+        AppLog.d("BLE", "battery 2A19 read submitted")
+        try {
+            bluetoothClient!!.read(
+                token.mac,
+                UUID.fromString("0000180F-0000-1000-8000-00805f9b34fb"),
+                UUID.fromString("00002a19-0000-1000-8000-00805f9b34fb"),
+                object : BleReadResponse {
+                    override fun onResponse(code: Int, data: ByteArray?) {
+                        if (!isCurrentConnection(token)) return
+                        standardBatteryReadInFlight = false
+                        if (generation != batterySettingGeneration || !AppSetting.getInstance().isBatteryCheckOn) return
+                        val sample = if (code == 0) BatteryReading.fromStandard(data) else null
+                        if (sample == null) {
+                            AppLog.d("BLE", "battery 2A19 unavailable code=$code size=${data?.size ?: 0}")
+                            return
+                        }
+                        AppLog.i("BLE", "battery 2A19 reported level=${sample.level}")
+                        updateBattery(sample)
                     }
                 }
+            )
+        } catch (e: RuntimeException) {
+            standardBatteryReadInFlight = false
+            AppLog.w("BLE", "battery 2A19 read could not be submitted: ${e.javaClass.simpleName}")
+        }
+    }
+
+    /** Reconnect heartbeat remains frequent, but battery writes do not. */
+    private fun pollBatteryIfDue() {
+        if (!AppSetting.getInstance().isBatteryCheckOn) return
+        val token = activeConnectionToken() ?: return
+        if (standardBatteryReadPending) {
+            if (!standardBatteryReadInFlight && !batteryPoll.isBusy && enList.isEmpty()) {
+                standardBatteryReadPending = false
+                getDeviceBattery(token)
             }
-        )
+            return
+        }
+        val requestId = batteryPoll.beginIfDue(
+            SystemClock.elapsedRealtime(),
+            busy = standardBatteryReadInFlight || enList.isNotEmpty()
+        ) ?: return
+        val ctrData = byteArrayOf(-79, 0, 0)
+        try {
+            bluetoothClient!!.write(
+                token.mac,
+                UUID.fromString("0000FFE0-0000-1000-8000-00805f9b34fb"),
+                UUID.fromString("0000FFE2-0000-1000-8000-00805f9b34fb"),
+                ctrData,
+                object : BleWriteResponse {
+                    override fun onResponse(code: Int) {
+                        if (!isCurrentConnection(token)) return
+                        batteryPoll.onWriteResult(requestId, SystemClock.elapsedRealtime(), code == 0)
+                        if (code == 0) {
+                            AppLog.d("BLE", "write ok: battery query")
+                        } else {
+                            AppLog.w("BLE", "write failed: battery query code=$code")
+                        }
+                    }
+                }
+            )
+            // Record the actual submitted query rather than displaying RX alone.
+            BleLogStore.add(BleLogStore.DIR_TX, ctrData, BleLogStore.describe(ctrData, BleLogStore.DIR_TX))
+            AppLog.d("BLE", "battery query submitted")
+        } catch (e: RuntimeException) {
+            batteryPoll.onWriteResult(requestId, SystemClock.elapsedRealtime(), false)
+            AppLog.w("BLE", "battery query could not be submitted: ${e.javaClass.simpleName}")
+        }
     }
 
     /**

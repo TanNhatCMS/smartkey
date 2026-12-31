@@ -96,9 +96,7 @@ class DebugActivity : AppCompatActivity() {
         }
         bindSim(R.id.sim_battery, "Pin") { app ->
             val level = (10..100).random()
-            app.batteryLevel = level
-            app.hasBattery = true
-            app.batteryV = String.format(Locale.US, "%.1f", 9.5 + level * 0.036)
+            app.simulateBattery(level, String.format(Locale.US, "%.1f", 9.5 + level * 0.036))
             EventType.BT_BATTERY_GET
         }
         bindSim(R.id.sim_pwd_error, "Sai mật khẩu") { _ -> EventType.BT_PWD_ERROR }

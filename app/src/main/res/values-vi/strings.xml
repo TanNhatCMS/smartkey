@@ -214,6 +214,8 @@
     <string name="quick_action_requested">Đã yêu cầu thao tác. Kiểm tra trạng thái thiết bị để xác nhận.</string>
     <string name="quick_action_open_app">Mở SmartKey để xác nhận thao tác.</string>
     <string name="widget_status_unknown">—</string>
+    <string name="setting_battery_check">Kiểm tra pin xe</string>
+    <string name="setting_battery_check_sub">Định kỳ đọc điện áp và dung lượng pin qua Bluetooth</string>
     <string name="setting_acc_away_reminder">Nhắc quên tắt ACC khi rời xe</string>
     <string name="setting_acc_away_reminder_sub">Nhắc khi ACC đang bật và tín hiệu Bluetooth yếu dần; không tự tắt nguồn.</string>
     <string name="acc_away_channel">Nhắc quên tắt ACC</string>
