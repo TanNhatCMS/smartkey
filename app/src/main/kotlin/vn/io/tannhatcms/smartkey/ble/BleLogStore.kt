@@ -92,10 +92,13 @@ object BleLogStore {
     private fun describeBattery(data: ByteArray): String {
         val sub = data.getOrNull(1)?.toInt()?.and(0xFF)
         if (sub == 3 && data.size >= 5) {
-            val vInt = data[2].toInt() and 0xFF
-            val vDec = data[3].toInt() and 0xFF
-            val level = data[4].toInt() and 0xFF
-            return "Pin/ắc quy: ${vInt}.${vDec}V (${level}%)"
+            val sample = BatteryReading.fromProprietary(data)
+                ?: return "Pin/ắc quy: chưa có dữ liệu hợp lệ"
+            val parts = listOfNotNull(
+                sample.voltage?.let { "${it}V" },
+                sample.level?.let { "dung lượng báo ${it}%" }
+            )
+            return "Pin/ắc quy: ${parts.joinToString(" • ")}"
         }
         if (sub == 0) return "Hỏi điện áp / pin"
         return "Dữ liệu pin 0xB1 (sub=0x%02X)".format(sub ?: 0)
