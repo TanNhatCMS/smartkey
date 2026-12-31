@@ -1,0 +1,93 @@
+package vn.io.tannhatcms.smartkey
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import vn.io.tannhatcms.smartkey.ble.BleFrameValidation
+import vn.io.tannhatcms.smartkey.ble.BleLogStore
+import vn.io.tannhatcms.smartkey.log.AppLog
+import vn.io.tannhatcms.smartkey.log.LogDiskStore
+import vn.io.tannhatcms.smartkey.log.LogPrivacy
+import vn.io.tannhatcms.smartkey.security.CredentialStorage
+import java.io.File
+import java.util.UUID
+
+@RunWith(AndroidJUnit4::class)
+class DiagnosticsSafetyTest {
+    @Test
+    fun shortFramesAreRejectedBeforeFieldAccess() {
+        assertFalse(BleFrameValidation.isValidNotification(byteArrayOf()))
+        assertFalse(BleFrameValidation.isValidNotification(byteArrayOf(0)))
+        assertFalse(BleFrameValidation.hasRequiredDecodedFields(byteArrayOf()))
+        // Synthetic truncated response headers, not complete device commands.
+        assertFalse(BleFrameValidation.hasRequiredDecodedFields(byteArrayOf((-95).toByte())))
+        assertFalse(BleFrameValidation.hasRequiredDecodedFields(byteArrayOf((-90).toByte(), 0, 0)))
+        assertFalse(BleFrameValidation.isValidNotification(ByteArray(15)))
+        assertTrue(BleFrameValidation.isValidNotification(ByteArray(16)))
+    }
+
+    @Test
+    fun diagnosticPayloadsAndSensitiveNotesAreHidden() {
+        val dummyPayload = byteArrayOf(0x12, 0x34, 0x56)
+        BleLogStore.clear()
+        try {
+            BleLogStore.add(BleLogStore.DIR_RX, dummyPayload, "SYNTHETIC_SECRET")
+            val entry = BleLogStore.snapshot().last()
+            assertTrue(entry.hex.contains("3 B"))
+            assertFalse(entry.hex.contains("12 34 56"))
+            assertFalse(BleLogStore.exportText().contains("SYNTHETIC_SECRET"))
+        } finally {
+            BleLogStore.clear()
+        }
+        assertFalse(LogPrivacy.redact("raw=SYNTHETIC_SECRET", "BLE").contains("SYNTHETIC_SECRET"))
+        assertFalse(LogPrivacy.redact("device 01:23:45:67:89:AB", "BLE").contains("01:23:45:67:89:AB"))
+        assertFalse(LogPrivacy.safeStack(IllegalArgumentException("SYNTHETIC_SECRET")).contains("SYNTHETIC_SECRET"))
+        assertTrue(LogPrivacy.safeStack(IllegalArgumentException()).contains("IllegalArgumentException"))
+        assertEquals("notify retry code=1", LogPrivacy.redact("notify retry code=1", "BLE"))
+    }
+
+    @Test
+    fun rotatedLogsRestoreAfterRestartAndCanBeCleared() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val directory = File(context.cacheDir, "log-test-${UUID.randomUUID()}")
+        try {
+            val store = LogDiskStore(directory, maxBytes = 100)
+            val first = AppLog.Entry(1L, AppLog.Level.D, "TEST", "first")
+            val second = AppLog.Entry(2L, AppLog.Level.I, "TEST", "second\nmultiline")
+            val crash = AppLog.Entry(3L, AppLog.Level.E, "CRASH", "class only")
+            store.append(first)
+            store.append(second)
+            store.append(crash)
+            // New store simulates a new process; both retained files are read oldest first.
+            val reopened = LogDiskStore(directory, maxBytes = 100)
+            assertEquals(listOf(second, crash), reopened.read(800))
+            File(directory, "applog-v1.jsonl").appendText("not JSON\n")
+            assertEquals(listOf(crash), reopened.read(1))
+            reopened.clear()
+            assertTrue(reopened.read(800).isEmpty())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun credentialMigrationDoesNotLeavePlaintextPreference() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "credential-test-${UUID.randomUUID()}"
+        val prefs = context.getSharedPreferences(name, 0)
+        val synthetic = "918273"
+        try {
+            assertTrue(prefs.edit().putString("password", synthetic).commit())
+            assertEquals(synthetic, CredentialStorage.read(prefs, "000000"))
+            assertFalse(prefs.contains("password"))
+            assertNotEquals(synthetic, prefs.getString("passwordEncryptedV1", null))
+            assertEquals(synthetic, CredentialStorage.read(prefs, "000000"))
+            assertTrue(prefs.edit().putString("passwordEncryptedV1", "corrupt").commit())
+            assertNull(CredentialStorage.read(prefs, "000000"))
+        } finally {
+            context.deleteSharedPreferences(name)
+        }
+    }
+}

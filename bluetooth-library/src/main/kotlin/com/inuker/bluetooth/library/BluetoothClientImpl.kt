@@ -509,7 +509,7 @@ class BluetoothClientImpl private constructor(context: Context?) : IBluetoothCli
         try {
             mCountDownLatch!!.await()
         } catch (e: InterruptedException) {
-            e.printStackTrace()
+            BluetoothLog.e(e)
         }
     }
 

@@ -1,5 +1,7 @@
 package com.inuker.bluetooth.library.utils.hook.utils
 
+import com.inuker.bluetooth.library.utils.BluetoothLog
+
 import java.lang.reflect.Field
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
@@ -17,7 +19,7 @@ class HookUtils {
                 if (name == null) return null
             return Class.forName(name)
             } catch (e: ClassNotFoundException) {
-                e.printStackTrace()
+                BluetoothLog.e(e)
             }
             return null
         }
@@ -48,7 +50,7 @@ class HookUtils {
                     return field.get(`object`) as T?
                 }
             } catch (e: IllegalAccessException) {
-                e.printStackTrace()
+                BluetoothLog.e(e)
             }
             return null
         }
@@ -59,9 +61,9 @@ class HookUtils {
             try {
                 return method!!.invoke(`object`, *parameters) as T?
             } catch (e: IllegalAccessException) {
-                e.printStackTrace()
+                BluetoothLog.e(e)
             } catch (e: InvocationTargetException) {
-                e.printStackTrace()
+                BluetoothLog.e(e)
             }
             return null
         }

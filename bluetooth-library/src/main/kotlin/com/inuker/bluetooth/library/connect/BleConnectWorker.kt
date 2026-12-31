@@ -28,9 +28,9 @@ import com.inuker.bluetooth.library.connect.listener.WriteCharacterListener
 import com.inuker.bluetooth.library.connect.listener.WriteDescriptorListener
 import com.inuker.bluetooth.library.connect.response.BluetoothGattResponse
 import com.inuker.bluetooth.library.model.BleGattProfile
+import com.inuker.bluetooth.library.utils.ByteUtils
 import com.inuker.bluetooth.library.utils.BluetoothLog
 import com.inuker.bluetooth.library.utils.BluetoothUtils
-import com.inuker.bluetooth.library.utils.ByteUtils
 import com.inuker.bluetooth.library.utils.GattCompat
 import com.inuker.bluetooth.library.utils.proxy.ProxyBulk
 import com.inuker.bluetooth.library.utils.proxy.ProxyInterceptor
@@ -162,12 +162,12 @@ class BleConnectWorker(mac: String, runtimeChecker: RuntimeChecker) : Handler.Ca
 
     override fun onCharacteristicRead(characteristic: BluetoothGattCharacteristic, status: Int, value: ByteArray) {
         checkRuntime()
-        BluetoothLog.v(String.format("onCharacteristicRead for %s: status = %d, service = 0x%s, character = 0x%s, value = %s",
+        BluetoothLog.v(String.format("onCharacteristicRead for %s: status = %d, service = 0x%s, character = 0x%s, payload length = %s",
                 mBluetoothDevice.getAddress(),
                 status,
                 characteristic.getService().getUuid(),
                 characteristic.getUuid(),
-                ByteUtils.byteToString(value)))
+                (value?.size ?: 0).toString() + " bytes"))
 
         val listener = mGattResponseListener
         if (listener != null && listener is ReadCharacterListener) {
@@ -177,12 +177,12 @@ class BleConnectWorker(mac: String, runtimeChecker: RuntimeChecker) : Handler.Ca
 
     override fun onCharacteristicWrite(characteristic: BluetoothGattCharacteristic, status: Int, value: ByteArray) {
         checkRuntime()
-        BluetoothLog.v(String.format("onCharacteristicWrite for %s: status = %d, service = 0x%s, character = 0x%s, value = %s",
+        BluetoothLog.v(String.format("onCharacteristicWrite for %s: status = %d, service = 0x%s, character = 0x%s, payload length = %s",
                 mBluetoothDevice.getAddress(),
                 status,
                 characteristic.getService().getUuid(),
                 characteristic.getUuid(),
-                ByteUtils.byteToString(value)))
+                (value?.size ?: 0).toString() + " bytes"))
 
         val listener = mGattResponseListener
         if (listener != null && listener is WriteCharacterListener) {
@@ -192,9 +192,9 @@ class BleConnectWorker(mac: String, runtimeChecker: RuntimeChecker) : Handler.Ca
 
     override fun onCharacteristicChanged(characteristic: BluetoothGattCharacteristic, value: ByteArray) {
         checkRuntime()
-        BluetoothLog.v(String.format("onCharacteristicChanged for %s: value = %s, service = 0x%s, character = 0x%s",
+        BluetoothLog.v(String.format("onCharacteristicChanged for %s: payload length = %s, service = 0x%s, character = 0x%s",
                 mBluetoothDevice.getAddress(),
-                ByteUtils.byteToString(value),
+                (value?.size ?: 0).toString() + " bytes",
                 characteristic.getService().getUuid(),
                 characteristic.getUuid()))
         broadcastCharacterChanged(characteristic.getService().getUuid(), characteristic.getUuid(), value)
@@ -392,7 +392,7 @@ class BleConnectWorker(mac: String, runtimeChecker: RuntimeChecker) : Handler.Ca
     }
 
     override fun writeCharacteristic(service: UUID, character: UUID, value: ByteArray?): Boolean {
-        BluetoothLog.v(String.format("writeCharacteristic for %s: service = 0x%s, character = 0x%s, value = 0x%s", mBluetoothDevice.getAddress(), service, character, ByteUtils.byteToString(value)))
+        BluetoothLog.v(String.format("writeCharacteristic for %s: service = 0x%s, character = 0x%s, payload length = %s", mBluetoothDevice.getAddress(), service, character, (value?.size ?: 0).toString() + " bytes"))
         checkRuntime()
         val characteristic = getCharacter(service, character)
         if (characteristic == null) {
@@ -449,7 +449,7 @@ class BleConnectWorker(mac: String, runtimeChecker: RuntimeChecker) : Handler.Ca
     }
 
     override fun writeDescriptor(service: UUID, character: UUID, descriptor: UUID, value: ByteArray?): Boolean {
-        BluetoothLog.v(String.format("writeDescriptor for %s: service = 0x%s, character = 0x%s, descriptor = 0x%s, value = %s", mBluetoothDevice.getAddress(), service, character, descriptor, ByteUtils.byteToString(value)))
+        BluetoothLog.v(String.format("writeDescriptor for %s: service = 0x%s, character = 0x%s, descriptor = 0x%s, payload length = %s", mBluetoothDevice.getAddress(), service, character, descriptor, (value?.size ?: 0).toString() + " bytes"))
         checkRuntime()
         val characteristic = getCharacter(service, character)
         if (characteristic == null) {
@@ -477,7 +477,7 @@ class BleConnectWorker(mac: String, runtimeChecker: RuntimeChecker) : Handler.Ca
     }
 
     override fun writeCharacteristicWithNoRsp(service: UUID, character: UUID, value: ByteArray?): Boolean {
-        BluetoothLog.v(String.format("writeCharacteristicWithNoRsp for %s: service = 0x%s, character = 0x%s, value = 0x%s", mBluetoothDevice.getAddress(), service, character, ByteUtils.byteToString(value)))
+        BluetoothLog.v(String.format("writeCharacteristicWithNoRsp for %s: service = 0x%s, character = 0x%s, payload length = %s", mBluetoothDevice.getAddress(), service, character, (value?.size ?: 0).toString() + " bytes"))
         checkRuntime()
         val characteristic = getCharacter(service, character)
         if (characteristic == null) {

@@ -74,7 +74,7 @@ class AppLogActivity : AppCompatActivity() {
 
     private class LogAdapter : RecyclerView.Adapter<LogAdapter.VH>() {
         private var items: List<AppLog.Entry> = emptyList()
-        private val fmt = SimpleDateFormat("HH:mm:ss.SSS", Locale.getDefault())
+        private val fmt = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.getDefault())
 
         fun reload() {
             items = AppLog.snapshot().asReversed() // newest first

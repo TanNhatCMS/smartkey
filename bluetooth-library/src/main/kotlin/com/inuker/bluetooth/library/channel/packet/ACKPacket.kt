@@ -1,5 +1,7 @@
 package com.inuker.bluetooth.library.channel.packet
 
+import com.inuker.bluetooth.library.utils.BluetoothLog
+
 import java.lang.reflect.Field
 import java.lang.reflect.Modifier
 import java.nio.ByteBuffer
@@ -49,7 +51,7 @@ class ACKPacket(private var status: Int, private var seq: Int) : Packet() {
                         return field.name
                     }
                 } catch (e: IllegalAccessException) {
-                    e.printStackTrace()
+                    BluetoothLog.e(e)
                 }
             }
         }

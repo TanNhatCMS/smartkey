@@ -34,7 +34,9 @@
         android:icon="@drawable/ic_lancher"
         android:name="vn.io.tannhatcms.smartkey.ble.MyApplication"
         android:persistent="true"
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/private_data_extraction_rules"
         android:supportsRtl="true">
         <activity
             android:name="vn.io.tannhatcms.smartkey.ui.debug.DebugActivity"
