@@ -92,10 +92,17 @@
                 <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
             </intent-filter>
         </receiver>
-        <!-- Widget buttons use only app-created immutable PendingIntents. -->
+        <!-- App-owned quick-action buttons have isolated transient tasks. -->
         <activity
             android:name="vn.io.tannhatcms.smartkey.WidgetActionActivity"
             android:exported="false"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:theme="@style/Permission.Theme.Activity.Transparent"/>
+        <activity
+            android:name="vn.io.tannhatcms.smartkey.SystemQuickActionActivity"
+            android:exported="false"
+            android:taskAffinity=""
             android:excludeFromRecents="true"
             android:theme="@style/Permission.Theme.Activity.Transparent"/>
         <activity

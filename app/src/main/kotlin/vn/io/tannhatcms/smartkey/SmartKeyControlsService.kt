@@ -97,7 +97,7 @@ class SmartKeyControlsService : ControlsProviderService() {
         action: ControlAction,
         consumer: Consumer<Int>
     ) {
-        // Controls use the app-owned confirmation activity (NoTemplate).
+        // Controls use the app-owned private action activity (NoTemplate).
         // Older cached templates/direct callbacks cannot authorize a command,
         // and RESPONSE_OK must not be emitted before device confirmation.
         consumer.accept(
@@ -126,7 +126,7 @@ class SmartKeyControlsService : ControlsProviderService() {
         }
         // Separate identities for Lock and Unlock, so updating a control does
         // not change its already-issued PendingIntent into the opposite action.
-        return QuickActionActivity.pendingIntent(this, cmd, 2000 + cmd)
+        return SystemQuickActionActivity.pendingIntent(this, cmd, 2000 + cmd)
     }
 
     private fun titleFor(id: String): String = when (id) {

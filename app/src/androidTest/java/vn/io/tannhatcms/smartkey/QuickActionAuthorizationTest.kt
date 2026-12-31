@@ -129,6 +129,43 @@ class QuickActionAuthorizationTest {
     }
 
     @Test
+    @SdkSuppress(minSdkVersion = 31)
+    fun systemActionsUseImmutablePrivateActivityPendingIntent() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val pending = SystemQuickActionActivity.pendingIntent(context, MyApplication.CMD_FIND, 9001)
+        try {
+            assertTrue(pending.isImmutable)
+            assertTrue(pending.isActivity)
+        } finally {
+            pending.cancel()
+        }
+    }
+
+    @Test
+    @Suppress("DEPRECATION")
+    fun directActionComponentsHaveSeparateTransientTasks() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val widgetIntent = WidgetActionActivity.widgetIntent(context, MyApplication.CMD_FIND)
+        val systemIntent = SystemQuickActionActivity.systemIntent(context, MyApplication.CMD_FIND)
+        assertEquals(ComponentName(context, WidgetActionActivity::class.java), widgetIntent.component)
+        assertEquals(ComponentName(context, SystemQuickActionActivity::class.java), systemIntent.component)
+        for (intent in listOf(widgetIntent, systemIntent)) {
+            val info = context.packageManager.getActivityInfo(intent.component!!, 0)
+            assertFalse(info.exported)
+            assertTrue(info.taskAffinity.isNullOrEmpty())
+            assertTrue(info.flags and android.content.pm.ActivityInfo.FLAG_EXCLUDE_FROM_RECENTS != 0)
+            assertTrue(intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+            assertTrue(intent.flags and Intent.FLAG_ACTIVITY_CLEAR_TASK != 0)
+            assertTrue(intent.flags and Intent.FLAG_ACTIVITY_NO_ANIMATION != 0)
+        }
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            assertFalse(SystemQuickActionActivity().requiresPopupConfirmation)
+            assertFalse(WidgetActionActivity().requiresPopupConfirmation)
+            assertTrue(QuickActionActivity().requiresPopupConfirmation)
+        }
+    }
+
+    @Test
     fun widgetGestureStillRequiresUnlockedCurrentSessionAndConfiguredBiometrics() {
         val locked = request()
         locked.confirm()
@@ -149,7 +186,7 @@ class QuickActionAuthorizationTest {
 
     @Test
     @SdkSuppress(minSdkVersion = 30)
-    fun controlsCannotReportSuccessOrDispatchWithoutActivityConfirmation() {
+    fun controlsCannotReportSuccessOrDispatchFromLegacyCallback() {
         val service = SmartKeyControlsService()
         val result = AtomicInteger(-1)
         service.performControlAction("ctrl_lock", CommandAction("ctrl_lock")) { result.set(it) }

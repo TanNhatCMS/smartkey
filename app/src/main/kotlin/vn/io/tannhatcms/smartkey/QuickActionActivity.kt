@@ -20,15 +20,15 @@ import java.text.Normalizer
 import java.util.Locale
 
 /**
- * User-visible confirmation for shortcuts, notifications, Device Controls,
+ * User-visible confirmation for shortcuts,
  * deep links and voice actions. External requests never grant authorization.
- * The non-exported widget component represents an app-created user gesture.
+ * The non-exported widget and System UI components represent app-created user gestures.
  */
 open class QuickActionActivity : FragmentActivity() {
 
     // This is a component policy, never a value supplied in an Intent extra.
     internal open val requiresPopupConfirmation: Boolean = true
-    private var pendingWidgetCommand: Int? = null
+    private var pendingDirectCommand: Int? = null
 
     private var authorization: QuickActionAuthorization? = null
     private var connectionToken: BleSession.Token? = null
@@ -65,9 +65,9 @@ open class QuickActionActivity : FragmentActivity() {
         connectionToken = token
 
         if (!requiresPopupConfirmation) {
-            // Only the private widget component reaches this branch. Wait
+            // Only private app-owned action components reach this branch. Wait
             // until the Activity is resumed before using the one-shot request.
-            pendingWidgetCommand = cmd
+            pendingDirectCommand = cmd
             return
         }
 
@@ -92,8 +92,8 @@ open class QuickActionActivity : FragmentActivity() {
 
     override fun onPostResume() {
         super.onPostResume()
-        val cmd = pendingWidgetCommand ?: return
-        pendingWidgetCommand = null
+        val cmd = pendingDirectCommand ?: return
+        pendingDirectCommand = null
         val request = authorization ?: return
         continueAfterUserGesture(cmd, request)
     }
@@ -140,7 +140,7 @@ open class QuickActionActivity : FragmentActivity() {
     override fun onStop() {
         super.onStop()
         // Confirmation is not transferable to a background/relaunched screen.
-        pendingWidgetCommand = null
+        pendingDirectCommand = null
         authorization?.cancel()
         finish()
     }
