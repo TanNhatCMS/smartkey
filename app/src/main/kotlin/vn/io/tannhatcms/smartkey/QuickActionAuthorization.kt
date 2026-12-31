@@ -1,6 +1,7 @@
 package vn.io.tannhatcms.smartkey
 
 import vn.io.tannhatcms.smartkey.ble.MyApplication
+import vn.io.tannhatcms.smartkey.ble.AccPowerPolicy
 
 /**
  * A one-shot, in-memory authorization for one specific device and command.
@@ -30,7 +31,7 @@ internal class QuickActionAuthorization(
 
     fun requiresBiometric(currentlyEnabled: Boolean): Boolean =
         (initiallyBiometricEnabled || currentlyEnabled) &&
-            (command == MyApplication.CMD_ENGINE || command == MyApplication.CMD_POWER)
+            (command == MyApplication.CMD_ENGINE || AccPowerPolicy.isPowerCommand(command))
 
     fun consume(
         currentMac: String,
@@ -41,7 +42,7 @@ internal class QuickActionAuthorization(
     ): Boolean {
         if (consumed) return false
         consumed = true
-        return command in MyApplication.CMD_UNLOCK..MyApplication.CMD_ENGINE &&
+        return MyApplication.isQuickCommand(command) &&
             confirmed && targetMac.isNotBlank() && targetMac == currentMac &&
             unlocked && connected && sameSession &&
             (!requiresBiometric(currentlyBiometricEnabled) || biometricAuthenticated)

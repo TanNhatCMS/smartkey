@@ -18,6 +18,8 @@ import org.greenrobot.eventbus.ThreadMode
 import vn.io.tannhatcms.smartkey.ble.EventType
 import vn.io.tannhatcms.smartkey.ble.MessageEvent
 import vn.io.tannhatcms.smartkey.ble.MyApplication
+import vn.io.tannhatcms.smartkey.ble.AccPowerPolicy
+import vn.io.tannhatcms.smartkey.ble.ConfirmedSwitchState
 import vn.io.tannhatcms.smartkey.log.AppLog
 import java.util.concurrent.Flow
 import java.util.function.Consumer
@@ -103,19 +105,21 @@ class SmartKeyControlsService : ControlsProviderService() {
         )
     }
 
+    private fun openAppIntent(id: String): PendingIntent =
+        PendingIntent.getActivity(
+            this, id.hashCode(),
+            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
     private fun appPendingIntent(id: String): PendingIntent {
         val app = if (MyApplication.isCreated) MyApplication.getInstance() else null
         if (!MyApplication.isConnected() || app == null || !app.hasDeviceState) {
-            return PendingIntent.getActivity(
-                this,
-                id.hashCode(),
-                Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
+            return openAppIntent(id)
         }
         val cmd = when (id) {
             ID_LOCK -> if (app.lenzeSwitch.isLocked) MyApplication.CMD_UNLOCK else MyApplication.CMD_LOCK
-            ID_POWER -> MyApplication.CMD_POWER
+            ID_POWER -> app.powerCommandForDisplay() ?: return openAppIntent(id)
             ID_FIND -> MyApplication.CMD_FIND
             ID_ENGINE -> MyApplication.CMD_ENGINE
             else -> error("Unknown control ID")
@@ -127,7 +131,9 @@ class SmartKeyControlsService : ControlsProviderService() {
 
     private fun titleFor(id: String): String = when (id) {
         ID_LOCK -> getString(R.string.ctrl_lock_title)
-        ID_POWER -> getString(R.string.shortcut_power)
+        ID_POWER -> getString(AccPowerPolicy.labelRes(
+            if (MyApplication.isCreated) MyApplication.getInstance().powerCommandForDisplay() else null
+        ))
         ID_FIND -> getString(R.string.shortcut_find)
         ID_ENGINE -> getString(R.string.shortcut_engine)
         else -> getString(R.string.app_name)
@@ -160,6 +166,11 @@ class SmartKeyControlsService : ControlsProviderService() {
             !connected -> getString(R.string.notif_waiting, AppSetting.getInstance().bindDeviceName)
             id == ID_LOCK && isLocked -> getString(R.string.sim_lock)
             id == ID_LOCK -> getString(R.string.sim_unlock)
+            id == ID_POWER -> getString(when (app?.confirmedAccState()) {
+                ConfirmedSwitchState.ON -> R.string.state_acc_on
+                ConfirmedSwitchState.OFF -> R.string.state_acc_off
+                else -> R.string.state_acc_unknown
+            })
             else -> AppSetting.getInstance().bindDeviceName
         }
         val builder = Control.StatefulBuilder(id, appPendingIntent(id))

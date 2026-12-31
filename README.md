@@ -61,7 +61,7 @@ Nguồn logic: `ble/MyApplication.kt`, `ble/BleAesUtils.kt`, `ble/BleLogStore.kt
 | `0xA3` | `-93` | TX | **Bật/tắt tự động khóa (PKE)**: `[A3, 01, 01, 01]` (bật) / `[A3, 01, 00, 00]` (tắt) |
 | `0xA4` | `-92` | TX | **Cài khoảng cách PKE**: `[A4, 02, openDist, closeDist, (open+close)%256]` |
 | `0xA5` | `-91` | TX / RX | **Điều khiển nút**: `[A5, 01, cmd, cmd]`<br>`0x01`/`0x11`: Mở khóa (press/release) • `0x02`/`0x12`: Khóa xe • `0x03`/`0x13`: Tắt tiếng • `0x04`/`0x14`: Tìm xe • `0x05`: Mở nguồn (app gửi 2 lần tap `0x06`+`0x16`) • `0x06`/`0x16`: Nổ máy • `0x07`/`0x17`: Học mã khóa.<br>*(RX: `byte[2] == 01` mở khóa, `02` khóa)* |
-| `0xA6` | `-90` | TX / RX | **Trạng thái đầy đủ**: **TX** `[A6, 00, ...]` (`getDeviceState()`).<br>**RX**: `byte[2]` Khóa (`01` mở/`02` khóa), `byte[3]` ACC (`01` tắt/`02` bật), `byte[4]` Cửa (`01` đóng/`02` mở), `byte[5]` Chống trộm (`01` tắt/`02` bật), `byte[6]` Máy (`01` tắt/`02` nổ/`03` học mã OK), `byte[7]` PKE (`01` bật/`02` tắt), `byte[8..9]` Khoảng cách mở/khóa |
+| `0xA6` | `-90` | TX / RX | **Trạng thái đầy đủ**: **TX** `[A6, 00, ...]` (`getDeviceState()`).<br>**RX**: `byte[2]` Khóa (`01` mở/`02` khóa), `byte[3]` ACC (`01` tắt/`02` bật), `byte[4]` Không dùng trên xe máy (giữ offset giao thức), `byte[5]` Chống trộm (`01` tắt/`02` bật), `byte[6]` Máy (`01` tắt/`02` nổ/`03` học mã OK), `byte[7]` PKE (`01` bật/`02` tắt), `byte[8..9]` Khoảng cách mở/khóa |
 | `0xA8` | `-88` | RX | Cảnh báo sai mật khẩu |
 | `0xA9` | `-87` | RX | Gói nhịp tim / keep-alive định kỳ 3 giây (`[A9, 01, seq, seq, ...]`) |
 
