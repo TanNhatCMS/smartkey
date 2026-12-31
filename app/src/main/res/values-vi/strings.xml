@@ -206,4 +206,9 @@
     <string name="settings_status_disconnected">Chưa kết nối</string>
     <string name="study_key_sub">Đặt khóa vào chế độ học thêm chìa mới</string>
     <string name="opt_sound_sub">Phát âm thanh phản hồi khi khóa/mở</string>
+    <string name="quick_action_confirm_device">Xác nhận thao tác cho %1$s.</string>
+    <string name="quick_action_unavailable">Hãy mở khóa điện thoại và kiểm tra thiết bị đã kết nối trước khi xác nhận.</string>
+    <string name="quick_action_requested">Đã yêu cầu thao tác. Kiểm tra trạng thái thiết bị để xác nhận.</string>
+    <string name="quick_action_open_app">Mở SmartKey để xác nhận thao tác.</string>
+    <string name="widget_status_unknown">—</string>
 </resources>

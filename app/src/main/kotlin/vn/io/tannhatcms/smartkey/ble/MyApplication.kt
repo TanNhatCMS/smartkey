@@ -52,9 +52,18 @@ class MyApplication : Application() {
     private var decryptErrorCount = 0
     private var pwdErrorNotified = false
 
-    private val enList = LinkedList<ByteArray>()
+    private data class PendingWrite(val session: BleSession.Token, val data: ByteArray)
+
+    private val sessions = BleSession()
+    private var connectStatusListener: BleConnectStatusListener? = null
+    private val enList = LinkedList<PendingWrite>()
     private val handler = Handler(Looper.getMainLooper())
     private val handlerTimer = Handler(Looper.getMainLooper())
+    private val sessionHandler = Handler(Looper.getMainLooper())
+    private val commandHandler = Handler(Looper.getMainLooper())
+    @Volatile
+    var hasDeviceState = false
+        private set
 
     // RX path health: BLE is only "connected" for our purposes once the
     // FFE1 notification subscription actually succeeded. Without it the GATT
@@ -70,7 +79,6 @@ class MyApplication : Application() {
     @Volatile
     private var connectPermWarned = false
     private val notifyRetryHandler = Handler(Looper.getMainLooper())
-    private val notifyRetryRunnable = Runnable { requestNotify(AppSetting.getInstance().bindMac) }
 
     val options = BleConnectOptions.Builder()
         .setConnectTimeout(30000)
@@ -80,8 +88,8 @@ class MyApplication : Application() {
 
     private val mBluetoothBondListener = object : BluetoothBondListener() {
         override fun onBondStateChanged(mac: String, bondState: Int) {
-            AppLog.i("BLE", "bond state changed mac=$mac")
-            getPwd()
+            if (mac != AppSetting.getInstance().bindMac) return
+            AppLog.i("BLE", "active device bond state changed")
             checkBluetooth()
         }
     }
@@ -89,24 +97,115 @@ class MyApplication : Application() {
     private val mBluetoothStateListener = object : BluetoothStateListener() {
         override fun onBluetoothStateChanged(openOrClosed: Boolean) {
             if (!openOrClosed) {
-                notifyReady = false
-                notifySubscribing = false
-                connectingInFlight = false
-                lenzeSwitch.bleConnected = false
+                val wasConnected = notifyReady
+                resetSession(disconnect = true)
+                if (wasConnected) {
+                    EventBus.getDefault().post(MessageEvent(EventType.BT_DISCONNECTED, null))
+                }
                 EventBus.getDefault().post(MessageEvent(EventType.BT_UI_CHANGED, null))
+            } else {
+                checkBluetooth()
             }
         }
     }
 
-    /** Subscribe FFE1 notifications; result is handled by bleNotifyResponse.onResponse. */
-    private fun requestNotify(mac: String) {
-        if (mac == "" || notifyReady || notifySubscribing) return
+    /**
+     * All BLE callbacks and delayed work must belong to the currently selected
+     * connection generation, including when the same MAC reconnects.
+     */
+    private fun isCurrentSession(token: BleSession.Token): Boolean =
+        sessions.isCurrent(token, AppSetting.getInstance().bindMac)
+
+    fun activeConnectionToken(): BleSession.Token? {
+        val token = sessions.current ?: return null
+        if (!isCurrentSession(token) || !notifyReady) return null
+        if (!vn.io.tannhatcms.smartkey.BlePermissionHelper(this).isConnectPermission) return null
+        return try {
+            if (bluetoothClient?.getConnectStatus(token.mac) == 2) token else null
+        } catch (_: SecurityException) {
+            null
+        }
+    }
+
+    fun isCurrentConnection(token: BleSession.Token): Boolean = activeConnectionToken() == token
+
+    private fun cancelPendingWrites() {
+        handlerTimer.removeCallbacksAndMessages(null)
+        commandHandler.removeCallbacksAndMessages(null)
+        enList.clear()
+    }
+
+    /** Retire the old generation before any external callbacks can arrive. */
+    private fun resetSession(disconnect: Boolean = false) {
+        val old = sessions.current
+        sessions.invalidate()
+        notifyReady = false
+        notifySubscribing = false
+        connectingInFlight = false
+        notifyRetryCount = 0
+        notifyRetryHandler.removeCallbacksAndMessages(null)
+        sessionHandler.removeCallbacksAndMessages(null)
+        cancelPendingWrites()
+        hasDeviceState = false
+        batteryLevel = 0
+        hasBattery = false
+        batteryV = ""
+        lenzeSwitch = LenzeSwitch()
+        pwdDefaultWarned = false
+        pwdErrorNotified = false
+        decryptErrorCount = 0
+        isShowPwdTip = false
+        newPwdString = ""
+        oldPwdString = ""
+        passwordSaved = ""
+        // Discard any transient key synchronized in the retired session.
+        val localPassword = AppSetting.getInstance().password
+        if (localPassword.length == 6 && localPassword.all { it in '0'..'9' }) {
+            BleAesUtils.setNewKey(localPassword)
+        }
+        val oldListener = connectStatusListener
+        connectStatusListener = null
+        if (old != null) {
+            oldListener?.let { bluetoothClient?.unregisterConnectStatusListener(old.mac, it) }
+            if (disconnect) bluetoothClient?.disconnect(old.mac)
+        }
+    }
+
+    private fun postForConnection(token: BleSession.Token, delay: Long, action: () -> Unit) {
+        sessionHandler.postDelayed({ if (isCurrentConnection(token)) action() }, delay)
+    }
+
+    private fun postCommandForConnection(token: BleSession.Token, delay: Long, action: () -> Unit) {
+        commandHandler.postDelayed({
+            if (isCurrentConnection(token) && hasDeviceState) action()
+        }, delay)
+    }
+
+    /** Subscribe notifications with a listener tied to one connection only. */
+    private fun requestNotify(token: BleSession.Token) {
+        if (!isCurrentSession(token) || notifyReady || notifySubscribing) return
         notifySubscribing = true
         bluetoothClient!!.notify(
-            mac,
+            token.mac,
             UUID.fromString("0000ffe0-0000-1000-8000-00805f9b34fb"),
             UUID.fromString("0000ffe1-0000-1000-8000-00805f9b34fb"),
-            bleNotifyResponse
+            object : BleNotifyResponse {
+                override fun onNotify(service: UUID, character: UUID, value: ByteArray) {
+                    if (isCurrentConnection(token)) bleNotifyResponse.onNotify(service, character, value)
+                }
+
+                override fun onResponse(code: Int) {
+                    if (!isCurrentSession(token)) return
+                    bleNotifyResponse.onResponse(code)
+                    if (code == 0) {
+                        getDeviceBattery()
+                        postForConnection(token, 200L) { getDeviceState() }
+                        postForConnection(token, 1200L) { getPwd(); getDeviceState() }
+                        postForConnection(token, 2000L) { getPwd() }
+                        postForConnection(token, 3500L) { getDeviceState() }
+                    }
+                }
+            }
         )
     }
 
@@ -129,64 +228,21 @@ class MyApplication : Application() {
         return "$prefix/%06d [%s]".format(pwd, key.toHexString())
     }
 
-    private val mBleConnectStatusListener = object : BleConnectStatusListener() {
+    private fun newConnectStatusListener(token: BleSession.Token) = object : BleConnectStatusListener() {
         override fun onConnectStatusChanged(mac: String, status: Int) {
-            AppLog.i("BLE", "connect status=$status mac=$mac")
-            if (status == 16) {
-                connectingInFlight = false
-                lenzeSwitch.deviceMac = mac
-                if (notifyReady || notifySubscribing) {
-                    AppLog.d("BLE", "notify already active/subscribing for $mac, skip duplicate subscribe")
-                    EventBus.getDefault().post(MessageEvent(EventType.BT_UI_CHANGED, null))
-                    return
+            if (mac != token.mac || !isCurrentSession(token)) return
+            if (status == 32) {
+                val wasConnected = notifyReady
+                // Status events are asynchronous. No previous-generation state or
+                // work may be reused when a disconnected device reconnects.
+                resetSession(disconnect = true)
+                if (wasConnected) {
+                    EventBus.getDefault().post(MessageEvent(EventType.BT_DISCONNECTED, null))
                 }
-                notifyRetryCount = 0
-                bluetoothClient!!.clearRequest(AppSetting.getInstance().bindMac, 6)
-                // No refreshCache() here: BluetoothGatt.refresh() wipes the
-                // cached services while BleConnectWorker keeps stale
-                // characteristic objects, so the notify request below fails
-                // and RX is lost until the app is restarted.
-                AppLog.i("BLE", "subscribing FFE1 notify for $mac")
-                requestNotify(mac)
-                bluetoothClient!!.read(
-                    mac,
-                    UUID.fromString("0000180F-0000-1000-8000-00805f9b34fb"),
-                    UUID.fromString("00002a19-0000-1000-8000-00805f9b34fb"),
-                    object : BleReadResponse {
-                        override fun onResponse(code: Int, data: ByteArray?) {
-                            if (code != 0 || data == null || data.isEmpty()) {
-                                AppLog.d("BLE", "battery 2A19 read skip mac=$mac code=$code size=${data?.size ?: 0}")
-                                return
-                            }
-                            val level = data[0].toInt() and 0xFF
-                            AppLog.i("BLE", "battery 2A19 read mac=$mac level=$level")
-                            batteryLevel = level
-                            if (batteryLevel > 0) {
-                                hasBattery = true
-                                EventBus.getDefault().post(MessageEvent(EventType.BT_BATTERY_GET, null))
-                            }
-                        }
-                    }
-                )
-                Handler(Looper.getMainLooper()).postDelayed({ getDeviceState() }, 200L)
-                Handler(Looper.getMainLooper()).postDelayed({ getPwd(); getDeviceState() }, 1200L)
-                Handler(Looper.getMainLooper()).postDelayed({ getPwd() }, 2000L)
-                Handler(Looper.getMainLooper()).postDelayed({ getDeviceState() }, 3500L)
-            } else if (status == 32) {
-                AppLog.i("BLE", "device $mac disconnected")
-                pwdDefaultWarned = false
-                decryptErrorCount = 0
-                pwdErrorNotified = false
-                notifyReady = false
-                notifySubscribing = false
-                connectingInFlight = false
-                notifyRetryHandler.removeCallbacks(notifyRetryRunnable)
-                lenzeSwitch.bleConnected = false
-                lenzeSwitch.deviceMac = mac
-                EventBus.getDefault().post(MessageEvent(EventType.BT_DISCONNECTED, null))
-                checkBluetooth()
+                EventBus.getDefault().post(MessageEvent(EventType.BT_UI_CHANGED, null))
             }
-            EventBus.getDefault().post(MessageEvent(EventType.BT_UI_CHANGED, null))
+            // Subscription starts from the generation-bound connect response,
+            // not from a connection broadcast that may be delayed.
         }
     }
 
@@ -220,7 +276,7 @@ class MyApplication : Application() {
         }
     }
 
-    val bleNotifyResponse = object : BleNotifyResponse {
+    private val bleNotifyResponse = object : BleNotifyResponse {
         override fun onNotify(service: UUID, character: UUID, value: ByteArray) {
             if (value.size == 8 && value[0] == (-1).toByte() && value[1] == (-1).toByte() &&
                 value[2] == (-1).toByte() && value[3] == (-1).toByte() && value[4] == (-1).toByte() &&
@@ -266,7 +322,16 @@ class MyApplication : Application() {
             }
             val syncDesc = BleLogStore.describe(value, BleLogStore.DIR_RX)
             BleLogStore.add(BleLogStore.DIR_RX, value, syncDesc)
+            val previousKey = BleAesUtils.KEY.copyOf()
             BleAesUtils.setNewKeyBytes(value[2], value[3], value[4], value[5])
+            if (!previousKey.contentEquals(BleAesUtils.KEY)) {
+                hasDeviceState = false
+                cancelPendingWrites()
+                EventBus.getDefault().post(MessageEvent(EventType.BT_UI_CHANGED, null))
+                activeConnectionToken()?.let { token ->
+                    postForConnection(token, 200L) { getDeviceState() }
+                }
+            }
             decryptErrorCount = 0
             pwdErrorNotified = false
             AppLog.i(
@@ -309,15 +374,16 @@ class MyApplication : Application() {
                 notifyRetryCount++
                 val delay = NOTIFY_RETRY_DELAY_MS * notifyRetryCount
                 AppLog.w("BLE", "notify failed code=$code, retry #$notifyRetryCount in ${delay}ms")
-                notifyRetryHandler.removeCallbacks(notifyRetryRunnable)
-                notifyRetryHandler.postDelayed(notifyRetryRunnable, delay)
+                val token = sessions.current ?: return
+                notifyRetryHandler.removeCallbacksAndMessages(null)
+                notifyRetryHandler.postDelayed({
+                    if (isCurrentSession(token)) requestNotify(token)
+                }, delay)
             } else {
                 AppLog.e("BLE", "notify failed code=$code after $NOTIFY_MAX_RETRY retries, forcing reconnect")
                 notifyRetryCount = 0
-                val mac = AppSetting.getInstance().bindMac
-                if (mac != "") {
-                    bluetoothClient!!.disconnect(mac)
-                }
+                resetSession(disconnect = true)
+                EventBus.getDefault().post(MessageEvent(EventType.BT_UI_CHANGED, null))
             }
         }
     }
@@ -335,14 +401,16 @@ class MyApplication : Application() {
     private val runnable = object : Runnable {
         override fun run() {
             AppLog.d("BLE", "tx pump tick")
-            if (!enList.isEmpty()) {
+            val pending = enList.pollFirst()
+            if (pending != null && isCurrentConnection(pending.session) && hasDeviceState) {
                 bluetoothClient!!.writeNoRsp(
-                    AppSetting.getInstance().bindMac,
+                    pending.session.mac,
                     UUID.fromString("0000FFE0-0000-1000-8000-00805f9b34fb"),
                     UUID.fromString("0000FFE2-0000-1000-8000-00805f9b34fb"),
-                    enList.first(),
+                    pending.data,
                     object : BleWriteResponse {
                         override fun onResponse(code: Int) {
+                            if (!isCurrentConnection(pending.session)) return
                             if (code == 0) {
                                 AppLog.d("BLE", "writeNoRsp ok")
                             } else {
@@ -351,13 +419,13 @@ class MyApplication : Application() {
                         }
                     }
                 )
-                enList.removeFirst()
                 if (!enList.isEmpty()) {
                     handlerTimer.postDelayed(this, delayTime.toLong())
                 } else {
                     stopPress()
                 }
             } else {
+                enList.clear()
                 stopPress()
             }
         }
@@ -395,13 +463,24 @@ class MyApplication : Application() {
 
     fun checkBluetooth() {
         val mac = AppSetting.getInstance().bindMac
-        if (mac != "") {
+        if (!vn.io.tannhatcms.smartkey.BlePermissionHelper(this).isConnectPermission) {
+            if (sessions.current != null) {
+                resetSession(disconnect = true)
+                EventBus.getDefault().post(MessageEvent(EventType.BT_UI_CHANGED, null))
+            }
+            return
+        }
+        if (sessions.current?.mac != null && sessions.current?.mac != mac) {
+            resetSession(disconnect = true)
+        }
+        if (mac.isNotEmpty()) {
             val client = bluetoothClient!!
-            if (client.getBondState(mac) == 12 && client.getConnectStatus(mac) != 2 && !connectingInFlight) {
-                // bleConnected is driven by the notify subscription result
-                // (bleNotifyResponse.onResponse), not by the raw link state:
-                // a live GATT without the FFE1 subscription can send but is
-                // deaf to every reply.
+            if (!client.isBluetoothOpened()) return
+            if (notifyReady && client.getConnectStatus(mac) != 2) {
+                resetSession(disconnect = true)
+                EventBus.getDefault().post(MessageEvent(EventType.BT_DISCONNECTED, null))
+            }
+            if (client.getBondState(mac) == 12 && sessions.current == null && !connectingInFlight) {
                 connectDevice(mac)
             }
             EventBus.getDefault().post(MessageEvent(EventType.BT_UI_CHANGED, null))
@@ -409,12 +488,14 @@ class MyApplication : Application() {
     }
 
     fun getDeviceBattery() {
+        val token = activeConnectionToken() ?: return
         bluetoothClient!!.read(
-            AppSetting.getInstance().bindMac,
+            token.mac,
             UUID.fromString("0000180F-0000-1000-8000-00805f9b34fb"),
             UUID.fromString("00002a19-0000-1000-8000-00805f9b34fb"),
             object : BleReadResponse {
                 override fun onResponse(code: Int, data: ByteArray?) {
+                    if (!isCurrentConnection(token)) return
                     if (code != 0 || data == null || data.isEmpty()) {
                         AppLog.d("BLE", "battery 2A19 read skip code=$code size=${data?.size ?: 0}")
                         return
@@ -432,14 +513,16 @@ class MyApplication : Application() {
     }
 
     fun getBatteryV() {
+        val token = activeConnectionToken() ?: return
         val ctrData = byteArrayOf(-79, 0, 0)
         bluetoothClient!!.write(
-            AppSetting.getInstance().bindMac,
+            token.mac,
             UUID.fromString("0000FFE0-0000-1000-8000-00805f9b34fb"),
             UUID.fromString("0000FFE2-0000-1000-8000-00805f9b34fb"),
             ctrData,
             object : BleWriteResponse {
                 override fun onResponse(code: Int) {
+                    if (!isCurrentConnection(token)) return
                     if (code == 0) {
                         AppLog.d("BLE", "write ok: getBatteryV")
                     } else {
@@ -487,43 +570,64 @@ class MyApplication : Application() {
     }
 
     fun bindDevice(deviceMac: String, deviceName: String? = null) {
-        AppSetting.getInstance().setBindMac(deviceMac)
         val scanResult = bleDeviceHashMap[deviceMac]
         val rawName = scanResult?.getName() ?: deviceName
-        val name = if (rawName.isNullOrBlank() || rawName == "NULL") null else rawName
-        if (name != null) {
-            AppSetting.getInstance().setBindDeviceName(name)
+        val name = if (rawName.isNullOrBlank() || rawName == "NULL") "" else rawName
+        AppSetting.getInstance().addOrUpdateProfile(deviceMac, name)
+        switchActiveProfile(deviceMac, name)
+    }
+
+    fun switchActiveProfile(deviceMac: String, deviceName: String) {
+        val setting = AppSetting.getInstance()
+        if (setting.bindMac != deviceMac) {
+            val previousMac = setting.bindMac
+            val previousSessionMac = sessions.current?.mac
+            resetSession(disconnect = true)
+            // Remove any previous GATT even if the local session had not started.
+            if (previousMac.isNotEmpty() && previousMac != previousSessionMac) {
+                bluetoothClient?.disconnect(previousMac)
+            }
+            setting.setBindMac(deviceMac)
+            setting.setBindDeviceName(deviceName)
+        } else if (deviceName.isNotEmpty()) {
+            setting.setBindDeviceName(deviceName)
         }
-        AppSetting.getInstance().addOrUpdateProfile(deviceMac, name ?: "")
+        EventBus.getDefault().post(MessageEvent(EventType.BT_UI_CHANGED, null))
+        checkBluetooth()
     }
 
     fun connectDevice(deviceMac: String) {
-        // Android 12+: connectGatt() throws SecurityException without
-        // BLUETOOTH_CONNECT, and the library does not catch it.
+        if (deviceMac.isEmpty() || deviceMac != AppSetting.getInstance().bindMac) return
         if (!vn.io.tannhatcms.smartkey.BlePermissionHelper(this).isConnectPermission) {
             if (!connectPermWarned) {
                 connectPermWarned = true
-                AppLog.w("BLE", "connect skipped for $deviceMac: BLUETOOTH_CONNECT not granted")
+                AppLog.w("BLE", "connect skipped: BLUETOOTH_CONNECT not granted")
             }
             return
         }
         connectPermWarned = false
-        if (connectingInFlight || bluetoothClient!!.getConnectStatus(deviceMac) == 2) {
-            return
-        }
+        if (connectingInFlight || sessions.current != null) return
+        val token = sessions.begin(deviceMac)
         connectingInFlight = true
         bluetoothClient!!.stopSearch()
-        bluetoothClient!!.registerConnectStatusListener(deviceMac, mBleConnectStatusListener)
-        AppLog.i("BLE", "connecting $deviceMac")
+        val listener = newConnectStatusListener(token)
+        connectStatusListener = listener
+        bluetoothClient!!.registerConnectStatusListener(deviceMac, listener)
+        AppLog.i("BLE", "connecting active device")
         bluetoothClient!!.connect(
             deviceMac,
             options,
             object : BleConnectResponse {
                 override fun onResponse(code: Int, data: BleGattProfile?) {
+                    if (!isCurrentSession(token)) return
                     connectingInFlight = false
-                    AppLog.i("BLE", "connect result mac=$deviceMac code=$code")
+                    AppLog.i("BLE", "connect result code=$code")
                     if (code == 0) {
-                        EventBus.getDefault().post(MessageEvent(EventType.BT_CONNECTED, null))
+                        lenzeSwitch.deviceMac = deviceMac
+                        requestNotify(token)
+                    } else {
+                        resetSession(disconnect = true)
+                        EventBus.getDefault().post(MessageEvent(EventType.BT_UI_CHANGED, null))
                     }
                 }
             }
@@ -531,18 +635,18 @@ class MyApplication : Application() {
     }
 
     fun onShakeClick() {
+        if (activeConnectionToken() == null || !hasDeviceState) return
         if (lenzeSwitch.isLocked) {
             AppLog.i("BLE", "shake -> unlock")
-            lenzeSwitch.isLocked = false
             sendDataToBle(byteArrayOf(-91, 1, 1, 1))
             return
         }
         AppLog.i("BLE", "shake -> lock")
-        lenzeSwitch.isLocked = true
         sendDataToBle(byteArrayOf(-91, 1, 2, 2))
     }
 
     fun setPassword(passwordStrNew: String, pwdOldString: String, passwordSaved: String) {
+        if (activeConnectionToken() == null || !hasDeviceState) return
         if (passwordStrNew == "" || pwdOldString == "") {
             return
         }
@@ -577,18 +681,20 @@ class MyApplication : Application() {
     }
 
     fun getDeviceState() {
+        val token = activeConnectionToken() ?: return
         AppLog.d("BLE", "getDeviceState")
         val ctrData = ByteArray(16)
         ctrData[0] = (-90).toByte()
         BleLogStore.add(BleLogStore.DIR_TX, ctrData, BleLogStore.describe(ctrData, BleLogStore.DIR_TX))
         val enData = BleAesUtils.encryptAES(ctrData)
         bluetoothClient!!.write(
-            AppSetting.getInstance().bindMac,
+            token.mac,
             UUID.fromString("0000FFE0-0000-1000-8000-00805f9b34fb"),
             UUID.fromString("0000FFE2-0000-1000-8000-00805f9b34fb"),
             enData,
             object : BleWriteResponse {
                 override fun onResponse(code: Int) {
+                    if (!isCurrentConnection(token)) return
                     if (code == 0) AppLog.d("BLE", "write ok: getDeviceState")
                 }
             }
@@ -596,16 +702,18 @@ class MyApplication : Application() {
     }
 
     fun getPwd() {
+        val token = activeConnectionToken() ?: return
         AppLog.d("BLE", "getPwd")
         val ctrData = byteArrayOf((-80).toByte(), 0, 0)
         BleLogStore.add(BleLogStore.DIR_TX, ctrData, BleLogStore.describe(ctrData, BleLogStore.DIR_TX))
         bluetoothClient!!.write(
-            AppSetting.getInstance().bindMac,
+            token.mac,
             UUID.fromString("0000FFE0-0000-1000-8000-00805f9b34fb"),
             UUID.fromString("0000FFE2-0000-1000-8000-00805f9b34fb"),
             ctrData,
             object : BleWriteResponse {
                 override fun onResponse(code: Int) {
+                    if (!isCurrentConnection(token)) return
                     if (code == 0) AppLog.d("BLE", "write ok: getPwd")
                 }
             }
@@ -624,12 +732,9 @@ class MyApplication : Application() {
         // getConnectStatus() returns the BluetoothProfile state (2 == connected),
         // never the library's 32/16 codes, and a GATT whose FFE1 subscription
         // failed is deaf — require notifyReady as well.
-        if (!notifyReady || bluetoothClient!!.getConnectStatus(AppSetting.getInstance().bindMac) != 2) {
-            AppLog.w(
-                "BLE",
-                "TX dropped cmd=${values.getOrNull(2) ?: 0} (notifyReady=$notifyReady " +
-                    "state=${bluetoothClient!!.getConnectStatus(AppSetting.getInstance().bindMac)})"
-            )
+        val token = activeConnectionToken()
+        if (token == null || !hasDeviceState) {
+            AppLog.w("BLE", "TX dropped: active device state not confirmed")
             return
         }
         val ctrData = ByteArray(16)
@@ -646,34 +751,39 @@ class MyApplication : Application() {
                 " ($txDesc)"
         )
         if (enList.isEmpty()) {
-            enData?.let { enList.add(it) }
+            enData?.let { enList.add(PendingWrite(token, it)) }
             startSend()
         } else {
-            enData?.let { enList.add(it) }
+            enData?.let { enList.add(PendingWrite(token, it)) }
         }
     }
 
     fun sendQuickCommand(cmd: Int) {
+        val token = activeConnectionToken() ?: return
+        if (!hasDeviceState) return
         if (cmd == CMD_POWER) {
             // Power on (ACC) = press ENGINE START twice on the device:
             // two full tap cycles (press 0x06 + release 0x16 each).
-            sendEngineTap()
-            handler.postDelayed({ sendEngineTap() }, 450L)
+            sendEngineTap(token)
+            postCommandForConnection(token, 450L) { sendEngineTap(token) }
             return
         }
         sendDataToBle(byteArrayOf(-91, 1, cmd.toByte(), cmd.toByte()))
-        handler.postDelayed({
+        postCommandForConnection(token, 250L) {
             val release = (cmd + 16).toByte()
             sendDataToBle(byteArrayOf(-91, 1, release, release))
-        }, 250L)
+        }
     }
 
-    private fun sendEngineTap() {
+    private fun sendEngineTap(token: BleSession.Token) {
+        if (!isCurrentConnection(token) || !hasDeviceState) return
         sendDataToBle(byteArrayOf(-91, 1, 6, 6))
-        handler.postDelayed({ sendDataToBle(byteArrayOf(-91, 1, 22, 22)) }, 200L)
+        postCommandForConnection(token, 200L) { sendDataToBle(byteArrayOf(-91, 1, 22, 22)) }
     }
 
     fun syncLocalPassword(pwd: String) {
+        hasDeviceState = false
+        cancelPendingWrites()
         AppSetting.getInstance().setPassword(pwd)
         BleAesUtils.setNewKey(pwd)
         decryptErrorCount = 0
@@ -777,10 +887,13 @@ class MyApplication : Application() {
                     pwdDefaultWarned = true
                     EventBus.getDefault().post(MessageEvent(EventType.BT_PWD_DEFAULT, null))
                 }
+                hasDeviceState = deviceMessages[2] == 1.toByte() || deviceMessages[2] == 2.toByte()
                 EventBus.getDefault().post(MessageEvent(EventType.BT_UI_CHANGED, null))
                 EventBus.getDefault().post(MessageEvent(EventType.BT_LOCK_CHANGE, null))
             }
             (-88).toByte() -> {
+                hasDeviceState = false
+                cancelPendingWrites()
                 if (!pwdErrorNotified) {
                     pwdErrorNotified = true
                     AppLog.w("BLE", "device reported wrong password (0xA8)")
@@ -799,6 +912,8 @@ class MyApplication : Application() {
     }
 
     private fun handleWrongPasswordSignal() {
+        hasDeviceState = false
+        cancelPendingWrites()
         if (oldPwdString.isNotEmpty()) {
             AppSetting.getInstance().setPassword(oldPwdString)
             BleAesUtils.setNewKey(oldPwdString)
@@ -840,16 +955,21 @@ class MyApplication : Application() {
         @JvmStatic
         fun getConnectState(): Int {
             val app = appInstance ?: return 0
-            if (AppSetting.getInstance().bindMac == "") {
-                return 0
+            val token = app.sessions.current ?: return 0
+            if (!app.isCurrentSession(token)) return 0
+            return try {
+                if (vn.io.tannhatcms.smartkey.BlePermissionHelper(app).isConnectPermission) {
+                    app.bluetoothClient?.getConnectStatus(token.mac) ?: 0
+                } else 0
+            } catch (_: SecurityException) {
+                0
             }
-            return app.bluetoothClient!!.getConnectStatus(AppSetting.getInstance().bindMac)
         }
 
         @JvmStatic
         fun isConnected(): Boolean {
             val app = appInstance ?: return false
-            return getConnectState() == 2 && app.notifyReady
+            return app.activeConnectionToken() != null
         }
 
         @JvmStatic
