@@ -1,6 +1,7 @@
 package vn.io.tannhatcms.smartkey
 
-import android.Manifest
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
@@ -13,7 +14,6 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
 import androidx.navigation.Navigation
 import androidx.navigation.ui.AppBarConfiguration
 import androidx.navigation.ui.NavigationUI
@@ -37,6 +37,15 @@ class MainActivity : AppCompatActivity() {
     private var pwdErrorDialog: PwdErrorDialog? = null
 
     private var notifPermRequested = false
+    private var bluetoothEnablePending = false
+    private var bluetoothEnableOffered = false
+
+    private val bluetoothEnableLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            bluetoothEnablePending = false
+            // The actual adapter state, not the dialog result, is authoritative.
+            refreshBluetoothState()
+        }
 
     private val notifPermLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -44,6 +53,7 @@ class MainActivity : AppCompatActivity() {
             // Chỉ xin quyền BLE sau khi hộp thoại thông báo đã đóng: hai request
             // chồng nhau sẽ bị Android cancel và dễ hiểu nhầm thành "từ chối vĩnh viễn".
             ensureScanPermissions()
+            promptBluetoothIfOff()
         }
 
     private val scanPermLauncher =
@@ -51,9 +61,9 @@ class MainActivity : AppCompatActivity() {
             scanPermRequested = false
             if (result.isEmpty()) return@registerForActivityResult
             val helper = BlePermissionHelper(this)
-            if (result.values.all { it } && helper.hasScanPermissions) {
+            if (helper.hasRequiredPermissions) {
                 helper.onScanPermissionResult(true)
-                MyApplication.getInstance().checkBluetooth()
+                refreshBluetoothState()
                 promptBluetoothIfOff()
             } else if (helper.onScanPermissionResult(false)) {
                 showPermissionSettingsDialog()
@@ -62,6 +72,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        bluetoothEnablePending = savedInstanceState?.getBoolean("bluetoothEnablePending") == true
+        bluetoothEnableOffered = savedInstanceState?.getBoolean("bluetoothEnableOffered") == true
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -111,20 +123,18 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    override fun onRestart() {
-        super.onRestart()
-        blePermissionHelper = BlePermissionHelper(this)
-        ensureScanPermissions()
-        promptBluetoothIfOff()
-        MyApplication.getInstance().checkBluetooth()
-    }
-
     override fun onResume() {
         super.onResume()
-        MyApplication.getInstance().checkBluetooth()
         blePermissionHelper = BlePermissionHelper(this)
         ensureScanPermissions()
+        refreshBluetoothState()
         promptBluetoothIfOff()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("bluetoothEnablePending", bluetoothEnablePending)
+        outState.putBoolean("bluetoothEnableOffered", bluetoothEnableOffered)
+        super.onSaveInstanceState(outState)
     }
 
     /**
@@ -134,8 +144,9 @@ class MainActivity : AppCompatActivity() {
     private fun ensureScanPermissions() {
         blePermissionHelper = BlePermissionHelper(this)
         if (notifPermRequested) return
-        if (blePermissionHelper.hasScanPermissions) {
+        if (blePermissionHelper.hasRequiredPermissions) {
             scanPermRequested = false
+            blePermissionHelper.onScanPermissionResult(true)
             return
         }
         if (blePermissionHelper.isScanPermissionPermanentlyDenied || scanPermRequested) return
@@ -159,34 +170,51 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    /**
-     * BluetoothAdapter.getState()/enable() need BLUETOOTH_CONNECT on Android
-     * 12+, so skip until that runtime permission is granted instead of letting
-     * the library throw SecurityException on a fresh install.
-     */
-    private fun promptBluetoothIfOff() {
-        if (!BlePermissionHelper(this).isBlPermission) {
-            return
+    private fun bluetoothState(): Int? {
+        if (!BlePermissionHelper(this).isConnectPermission) return null
+        return try {
+            getSystemService(BluetoothManager::class.java)?.adapter?.state
+        } catch (_: SecurityException) {
+            // Permission can be revoked while resuming.
+            null
         }
-        if (MyApplication.getInstance().bluetoothClient!!.isBluetoothOpened()) {
-            return
-        }
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.tip_bt_1)
-            .setMessage(R.string.tip_bt_2)
-            .setPositiveButton(R.string.button_confirm, null)
-            .show()
+    }
+
+    private fun refreshBluetoothState() {
+        if (bluetoothState() != BluetoothAdapter.STATE_ON) return
+        bluetoothEnableOffered = false
         try {
-            MyApplication.getInstance().bluetoothClient!!.openBluetooth()
+            MyApplication.getInstance().checkBluetooth()
+        } catch (_: SecurityException) {
+            AppLog.w("MainActivity", "Bluetooth permission unavailable")
+        }
+    }
+
+    /**
+     * Android 13+ blocks direct adapter.enable() for ordinary applications.
+     * Ask through the system UI, once per off period unless explicitly retried.
+     */
+    private fun promptBluetoothIfOff(userInitiated: Boolean = false) {
+        if (!BluetoothEnablePromptPolicy.shouldRequest(
+                state = bluetoothState(),
+                blocked = notifPermRequested || scanPermRequested || bluetoothEnablePending,
+                offered = bluetoothEnableOffered,
+                userInitiated = userInitiated
+            )
+        ) return
+        bluetoothEnableOffered = true
+        bluetoothEnablePending = true
+        try {
+            bluetoothEnableLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
         } catch (e: Exception) {
-            AppLog.e("MainActivity", "openBluetooth failed", e)
+            bluetoothEnablePending = false
+            AppLog.w("MainActivity", "Unable to open Bluetooth consent UI")
         }
     }
 
     fun requestPermission() {
-        blePermissionHelper = BlePermissionHelper(this)
-        blePermissionHelper.checkNOpenGps()
-        blePermissionHelper.checkNOpenBl()
+        ensureScanPermissions()
+        promptBluetoothIfOff(userInitiated = true)
     }
 
     override fun onStart() {

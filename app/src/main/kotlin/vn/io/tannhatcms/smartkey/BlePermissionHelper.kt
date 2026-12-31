@@ -42,6 +42,10 @@ class BlePermissionHelper {
             else Manifest.permission.ACCESS_FINE_LOCATION
         ) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
+    /** MainActivity needs both scanning and connection permission. */
+    val hasRequiredPermissions: Boolean
+        get() = hasScanPermissions && isConnectPermission
+
     /** Quyền cần xin để quét/thiết lập GATT theo từng phiên Android. */
     val scanPermissions: Array<String>
         get() = if (Build.VERSION.SDK_INT >= 31) {
@@ -61,7 +65,7 @@ class BlePermissionHelper {
                 .putBoolean("scanPermDeniedForever", false).apply()
             return false
         }
-        val deniedForever = scanPermissions.all {
+        val deniedForever = scanPermissions.any {
             ContextCompat.checkSelfPermission(activity, it) != 0 &&
                 !ActivityCompat.shouldShowRequestPermissionRationale(activity, it)
         }
@@ -71,7 +75,7 @@ class BlePermissionHelper {
     }
 
     val isScanPermissionPermanentlyDenied: Boolean
-        get() = mContext.getSharedPreferences("perm", 0)
+        get() = !hasRequiredPermissions && mContext.getSharedPreferences("perm", 0)
             .getBoolean("scanPermDeniedForever", false)
 
     fun requestGpsPermissions() {
@@ -108,8 +112,12 @@ class BlePermissionHelper {
         return if (isEnableBluetooth) {
             true
         } else {
-            val intent = Intent("android.bluetooth.adapter.action.REQUEST_ENABLE")
-            mActivity!!.startActivityForResult(intent, 1)
+            val activity = mActivity ?: return false
+            try {
+                activity.startActivityForResult(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), 1)
+            } catch (_: Exception) {
+                AppLog.w(TAG, "Unable to open Bluetooth consent UI")
+            }
             false
         }
     }

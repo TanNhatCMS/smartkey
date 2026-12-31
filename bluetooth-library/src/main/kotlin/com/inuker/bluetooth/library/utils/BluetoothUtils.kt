@@ -11,6 +11,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.text.TextUtils
@@ -104,13 +105,17 @@ class BluetoothUtils {
 
         @SuppressLint("MissingPermission")
         @JvmStatic
+        @Deprecated("Use BluetoothAdapter.ACTION_REQUEST_ENABLE from an Activity")
         @Suppress("DEPRECATION")
         fun openBluetooth(): Boolean {
-            val adapter = getBluetoothAdapter()
-            if (adapter != null) {
-                return adapter.enable()
+            val adapter = getBluetoothAdapter() ?: return false
+            return try {
+                if (adapter.isEnabled) true
+                else if (Build.VERSION.SDK_INT >= 33) false
+                else adapter.enable()
+            } catch (_: SecurityException) {
+                false
             }
-            return false
         }
 
         @JvmStatic
