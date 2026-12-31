@@ -37,7 +37,7 @@ jobs:
       # Không cache SDK toàn bộ, thư mục project, keystore hoặc Gradle configuration cache.
       - name: Khôi phục snapshot emulator
         id: avd-cache
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: |
             ~/.android/avd/smartkey-ci-api34.avd
@@ -64,7 +64,7 @@ jobs:
       # Hai file adbkey là khóa tạm của emulator CI, không phải khóa thiết bị thật.
       - name: Lưu snapshot emulator sạch
         if: steps.avd-cache.outputs.cache-hit != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: |
             ~/.android/avd/smartkey-ci-api34.avd
