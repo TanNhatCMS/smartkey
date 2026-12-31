@@ -6,7 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
-import vn.io.tannhatcms.smartkey.QuickActionActivity
+import vn.io.tannhatcms.smartkey.WidgetActionActivity
 import vn.io.tannhatcms.smartkey.R
 import vn.io.tannhatcms.smartkey.ble.MyApplication
 import vn.io.tannhatcms.smartkey.log.AppLog
@@ -92,12 +92,12 @@ class CarWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.widget_state_engine, engine)
             views.setTextViewText(R.id.widget_state_mode, mode)
 
-            views.setOnClickPendingIntent(R.id.widget_btn_lock, QuickActionActivity.pendingIntent(context, MyApplication.CMD_LOCK, 10))
-            views.setOnClickPendingIntent(R.id.widget_btn_unlock, QuickActionActivity.pendingIntent(context, MyApplication.CMD_UNLOCK, 11))
-            views.setOnClickPendingIntent(R.id.widget_btn_find, QuickActionActivity.pendingIntent(context, MyApplication.CMD_FIND, 12))
-            views.setOnClickPendingIntent(R.id.widget_btn_mute, QuickActionActivity.pendingIntent(context, MyApplication.CMD_MUTE, 13))
-            views.setOnClickPendingIntent(R.id.widget_btn_start, QuickActionActivity.pendingIntent(context, MyApplication.CMD_ENGINE, 14))
-            views.setOnClickPendingIntent(R.id.widget_btn_power, QuickActionActivity.pendingIntent(context, MyApplication.CMD_POWER, 15))
+            views.setOnClickPendingIntent(R.id.widget_btn_lock, WidgetActionActivity.pendingIntent(context, MyApplication.CMD_LOCK, 10))
+            views.setOnClickPendingIntent(R.id.widget_btn_unlock, WidgetActionActivity.pendingIntent(context, MyApplication.CMD_UNLOCK, 11))
+            views.setOnClickPendingIntent(R.id.widget_btn_find, WidgetActionActivity.pendingIntent(context, MyApplication.CMD_FIND, 12))
+            views.setOnClickPendingIntent(R.id.widget_btn_mute, WidgetActionActivity.pendingIntent(context, MyApplication.CMD_MUTE, 13))
+            views.setOnClickPendingIntent(R.id.widget_btn_start, WidgetActionActivity.pendingIntent(context, MyApplication.CMD_ENGINE, 14))
+            views.setOnClickPendingIntent(R.id.widget_btn_power, WidgetActionActivity.pendingIntent(context, MyApplication.CMD_POWER, 15))
 
             try {
                 manager.updateAppWidget(appWidgetId, views)

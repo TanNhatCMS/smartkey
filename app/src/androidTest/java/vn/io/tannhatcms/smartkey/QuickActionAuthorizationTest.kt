@@ -1,5 +1,6 @@
 package vn.io.tannhatcms.smartkey
 
+import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.service.controls.actions.CommandAction
@@ -102,12 +103,47 @@ class QuickActionAuthorizationTest {
     @SdkSuppress(minSdkVersion = 31)
     fun widgetUsesImmutableActivityPendingIntent() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val pending = QuickActionActivity.pendingIntent(context, MyApplication.CMD_FIND, 9000)
+        val pending = WidgetActionActivity.pendingIntent(context, MyApplication.CMD_FIND, 9000)
         try {
             assertTrue(pending.isImmutable)
             assertTrue(pending.isActivity)
         } finally {
             pending.cancel()
+        }
+    }
+
+    @Test
+    @Suppress("DEPRECATION")
+    fun widgetUsesPrivateComponentWhilePublicActionRemainsExported() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val publicComponent = ComponentName(context, QuickActionActivity::class.java)
+        val widgetComponent = ComponentName(context, WidgetActionActivity::class.java)
+        val intent = WidgetActionActivity.widgetIntent(context, MyApplication.CMD_FIND)
+        assertEquals(widgetComponent, intent.component)
+        assertFalse(context.packageManager.getActivityInfo(widgetComponent, 0).exported)
+        assertTrue(context.packageManager.getActivityInfo(publicComponent, 0).exported)
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            assertTrue(QuickActionActivity().requiresPopupConfirmation)
+            assertFalse(WidgetActionActivity().requiresPopupConfirmation)
+        }
+    }
+
+    @Test
+    fun widgetGestureStillRequiresUnlockedCurrentSessionAndConfiguredBiometrics() {
+        val locked = request()
+        locked.confirm()
+        assertFalse(locked.consume(target, false, true, false, true))
+        val stale = request()
+        stale.confirm()
+        assertFalse(stale.consume(target, true, true, false, false))
+        for (cmd in listOf(MyApplication.CMD_ENGINE, MyApplication.CMD_POWER)) {
+            val noAuth = request(cmd, biometric = true)
+            noAuth.confirm()
+            assertFalse(noAuth.consume(target, true, true, true, true))
+            val authenticated = request(cmd, biometric = true)
+            authenticated.confirm()
+            authenticated.authenticate()
+            assertTrue(authenticated.consume(target, true, true, true, true))
         }
     }
 

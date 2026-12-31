@@ -20,11 +20,15 @@ import java.text.Normalizer
 import java.util.Locale
 
 /**
- * User-visible confirmation for shortcuts, notifications, widgets,
- * Device Controls, deep links and voice actions. The incoming intent is
- * merely a request, never authorization to operate the bound device.
+ * User-visible confirmation for shortcuts, notifications, Device Controls,
+ * deep links and voice actions. External requests never grant authorization.
+ * The non-exported widget component represents an app-created user gesture.
  */
-class QuickActionActivity : FragmentActivity() {
+open class QuickActionActivity : FragmentActivity() {
+
+    // This is a component policy, never a value supplied in an Intent extra.
+    internal open val requiresPopupConfirmation: Boolean = true
+    private var pendingWidgetCommand: Int? = null
 
     private var authorization: QuickActionAuthorization? = null
     private var connectionToken: BleSession.Token? = null
@@ -60,17 +64,19 @@ class QuickActionActivity : FragmentActivity() {
         authorization = request
         connectionToken = token
 
+        if (!requiresPopupConfirmation) {
+            // Only the private widget component reaches this branch. Wait
+            // until the Activity is resumed before using the one-shot request.
+            pendingWidgetCommand = cmd
+            return
+        }
+
         confirmation = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
             .setTitle(commandLabel(cmd))
             .setMessage(getString(R.string.quick_action_confirm_device, setting.bindDeviceName))
             .setNegativeButton(R.string.button_cancle) { _, _ -> cancelAndFinish() }
             .setPositiveButton(R.string.button_confirm) { _, _ ->
-                request.confirm()
-                if (request.requiresBiometric(AppSetting.getInstance().isBiometricOn)) {
-                    promptBiometric(cmd, request)
-                } else {
-                    executeConfirmedCommand(cmd, request)
-                }
+                continueAfterUserGesture(cmd, request)
             }
             .setOnCancelListener { cancelAndFinish() }
             .create().also { dialog ->
@@ -82,6 +88,31 @@ class QuickActionActivity : FragmentActivity() {
                     }
                 }
             }
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        val cmd = pendingWidgetCommand ?: return
+        pendingWidgetCommand = null
+        val request = authorization ?: return
+        continueAfterUserGesture(cmd, request)
+    }
+
+    private fun continueAfterUserGesture(cmd: Int, request: QuickActionAuthorization) {
+        if (isFinishing || isDestroyed || authorization !== request ||
+            !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) ||
+            !MyApplication.isCreated || !isDeviceUnlocked() || !isBoundDeviceConnected() ||
+            connectionToken?.let { MyApplication.getInstance().isCurrentConnection(it) } != true
+        ) {
+            unavailable()
+            return
+        }
+        request.confirm()
+        if (request.requiresBiometric(AppSetting.getInstance().isBiometricOn)) {
+            promptBiometric(cmd, request)
+        } else {
+            executeConfirmedCommand(cmd, request)
+        }
     }
 
     private fun isDeviceUnlocked(): Boolean =
@@ -108,6 +139,7 @@ class QuickActionActivity : FragmentActivity() {
     override fun onStop() {
         super.onStop()
         // Confirmation is not transferable to a background/relaunched screen.
+        pendingWidgetCommand = null
         authorization?.cancel()
         finish()
     }
