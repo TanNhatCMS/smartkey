@@ -56,6 +56,7 @@ class AppService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private val walkAwayPoll = WalkAwayPollState(WALKAWAY_RSSI_THRESHOLD, WALKAWAY_MISS_LIMIT)
     private val accAwayReminder = AccAwayReminderState()
+    private var calibrationWasActive = false
     private var autoLockWasEligible = false
     private var autoLockEpoch = 0L
     private var foregroundStarted = false
@@ -101,6 +102,8 @@ class AppService : Service() {
             val request = walkAwayPoll.beginRead(token, SystemClock.elapsedRealtime())
             if (request != null) {
                 val reminderGeneration = accAwayReminder.generation
+                val calibrationGeneration = AccAwayCalibration.generation
+                val calibrationAtRead = AccAwayCalibration.isActive()
                 val lockEpoch = autoLockEpoch
                 val lockAtRead = autoLockWasEligible
                 val app = MyApplication.getInstance()
@@ -118,7 +121,8 @@ class AppService : Service() {
                             val allowLock = lockAtRead && lockEpoch == autoLockEpoch && canAutoLock()
                             val lockRequested = walkAwayPoll.completeRead(request, rssi, allowLock)
                             val setting = AppSetting.getInstance()
-                            if (setting.isAccAwayReminderOn &&
+                            if (calibrationAtRead) AccAwayCalibration.onSample(token, calibrationGeneration, rssi, SystemClock.elapsedRealtime())
+                            if (!calibrationAtRead && !AccAwayCalibration.isActive() && setting.isAccAwayReminderOn &&
                                 app.confirmedAccState() == ConfirmedSwitchState.ON &&
                                 bluetoothTransportAvailable()
                             ) {
@@ -138,10 +142,11 @@ class AppService : Service() {
                     })
                 } else {
                     walkAwayPoll.completeRead(request, null, false)
-                    accAwayReminder.onSample(token, reminderGeneration, null, SystemClock.elapsedRealtime())
+                    if (calibrationAtRead) AccAwayCalibration.onSample(token, calibrationGeneration, null, SystemClock.elapsedRealtime())
+                    else accAwayReminder.onSample(token, reminderGeneration, null, SystemClock.elapsedRealtime())
                 }
             }
-            handler.postDelayed(this, WALKAWAY_POLL_MS)
+            handler.postDelayed(this, if (AccAwayCalibration.isActive()) 2000L else WALKAWAY_POLL_MS)
         }
     }
 
@@ -186,6 +191,8 @@ class AppService : Service() {
     }
 
     override fun onDestroy() {
+        AccAwayCalibration.end()
+        AccAwayNoticeActions.invalidate()
         AppLog.i("Service", "AppService onDestroy")
         foregroundStarted = false
         if (eventBusRegistered) {
@@ -406,7 +413,7 @@ class AppService : Service() {
 
     private fun canAutoLock(): Boolean =
         AccAwayReminderState.autoLockEligible(
-            AppSetting.getInstance().isWalkAwayLockOn,
+            AppSetting.getInstance().isWalkAwayLockOn && !AccAwayCalibration.isActive(),
             MyApplication.getInstance().confirmedAccState()
         )
 
@@ -415,8 +422,11 @@ class AppService : Service() {
         val app = MyApplication.getInstance()
         val reminderEligible = AppSetting.getInstance().isAccAwayReminderOn &&
             app.confirmedAccState() == ConfirmedSwitchState.ON
-        if (!app.hasDeviceState || (!canAutoLock() && !reminderEligible)) return null
-        return app.activeConnectionToken()
+        val token = app.activeConnectionToken() ?: return null
+        if (!app.hasDeviceState) return null
+        if (AccAwayCalibration.session == token) return token
+        if (!canAutoLock() && !reminderEligible) return null
+        return token
     }
 
     private fun reconcileWalkAwayPoll() {
@@ -425,10 +435,13 @@ class AppService : Service() {
         // No action on disconnection: loss of radio alone isn't proof of leaving.
         if (accAwayReminder.observe(
                 settings.bindMac, app.activeConnectionToken(), app.confirmedAccState(),
-                settings.isAccAwayReminderOn, foregroundStarted && bluetoothTransportAvailable()
+                settings.isAccAwayReminderOn && !AccAwayCalibration.isActive(), foregroundStarted && bluetoothTransportAvailable(),
+                settings.accAwayDistance, settings.calibrationForProfile()?.thresholds()
             )
         ) cancelAccAwayReminder()
 
+        val calibrationChanged = calibrationWasActive != AccAwayCalibration.isActive()
+        calibrationWasActive = AccAwayCalibration.isActive()
         val autoLockEligible = canAutoLock()
         if (autoLockWasEligible != autoLockEligible) {
             autoLockWasEligible = autoLockEligible
@@ -440,10 +453,16 @@ class AppService : Service() {
             stopWalkAwayPoll()
             return
         }
-        if (walkAwayPoll.isPolling(token)) return
+        if (walkAwayPoll.isPolling(token)) {
+            if (calibrationChanged) {
+                handler.removeCallbacks(walkAwayRunnable)
+                handler.postDelayed(walkAwayRunnable, if (calibrationWasActive) 0L else WALKAWAY_POLL_MS)
+            }
+            return
+        }
         stopWalkAwayPoll()
         walkAwayPoll.start(token)
-        handler.postDelayed(walkAwayRunnable, WALKAWAY_POLL_MS)
+        handler.postDelayed(walkAwayRunnable, if (calibrationWasActive) 0L else WALKAWAY_POLL_MS)
     }
 
     private fun stopWalkAwayPoll() {
@@ -452,6 +471,7 @@ class AppService : Service() {
     }
 
     private fun cancelAccAwayReminder() {
+        AccAwayNoticeActions.invalidate()
         (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
             .cancel(ACC_AWAY_NOTIF_ID)
     }
@@ -478,6 +498,8 @@ class AppService : Service() {
             })
             if (nm.getNotificationChannel(ACC_AWAY_CHANNEL_ID)?.importance == NotificationManager.IMPORTANCE_NONE) return
         }
+        val token = MyApplication.getInstance().activeConnectionToken() ?: return
+        val notice = AccAwayNoticeActions.issue(token, SystemClock.elapsedRealtime())
         val body = getString(R.string.acc_away_notification_body)
         val openApp = PendingIntent.getActivity(
             this, ACC_AWAY_NOTIF_ID,
@@ -496,11 +518,16 @@ class AppService : Service() {
             .setAutoCancel(true)
             .setOnlyAlertOnce(false)
             .setContentIntent(openApp)
+            .addAction(R.drawable.ic_act_power, getString(R.string.acc_away_action_off),
+                AccAwayReminderActionActivity.pendingIntent(this, notice, false))
+            .addAction(R.drawable.ic_act_lock, getString(R.string.acc_away_action_off_lock),
+                AccAwayReminderActionActivity.pendingIntent(this, notice, true))
             .build()
         try {
             nm.notify(ACC_AWAY_NOTIF_ID, notification)
             AppLog.i("AccAway", "Reminder posted for confirmed ACC and sustained weakening")
         } catch (_: SecurityException) {
+            AccAwayNoticeActions.invalidate()
             // Permission may have changed since the eligibility checks.
         }
     }

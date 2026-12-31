@@ -21,8 +21,9 @@ class AccAwayReminderStateTest {
         var token = sessions.begin("bike")
         var elapsed = 0L
 
-        fun observe(acc: ConfirmedSwitchState = ConfirmedSwitchState.ON, enabled: Boolean = true, transport: Boolean = true) {
-            state.observe(token.mac, token, acc, enabled, transport)
+        fun observe(acc: ConfirmedSwitchState = ConfirmedSwitchState.ON, enabled: Boolean = true, transport: Boolean = true,
+                    distance: AccAwayDistance = AccAwayDistance.MEDIUM) {
+            state.observe(token.mac, token, acc, enabled, transport, distance)
         }
 
         fun sample(rssi: Int?): AccAwayReminderState.SampleResult {
@@ -118,6 +119,126 @@ class AccAwayReminderStateTest {
         assertNull(poll.beginRead(token, 10_000L))
         assertFalse(poll.completeRead(inFlight, -94, false))
         assertFalse(poll.completeRead(poll.beginRead(token, 20_000L)!!, -94, true))
+    }
+
+    @Test fun distanceLevelsChangeTimingButKeepProgressiveTrend() {
+        val samples = listOf(-64, -74, -78, -79, -80, -84, -86, -89, -92, -94)
+        val alertAt = AccAwayDistance.values().map { distance ->
+            val f = Fixture(); f.observe(distance = distance)
+            samples.map(f::sample).indexOf(AccAwayReminderState.SampleResult.ALERT)
+        }
+        assertEquals(listOf(4, 7, 9), alertAt)
+        for (distance in AccAwayDistance.values()) {
+            val f = Fixture(); f.observe(distance = distance); f.sample(-64)
+            repeat(8) { assertEquals(AccAwayReminderState.SampleResult.NONE, f.sample(-99)) }
+        }
+    }
+
+    @Test fun changingDistanceInvalidatesInFlightEvidence() {
+        val f = Fixture(); f.observe(); f.sample(-64); f.sample(-74); f.sample(-84)
+        val generation = f.state.generation
+        f.observe(distance = AccAwayDistance.NEAR)
+        assertEquals(AccAwayReminderState.SampleResult.NONE,
+            f.state.onSample(f.token, generation, -92, 40_000L))
+        repeat(4) { assertEquals(AccAwayReminderState.SampleResult.NONE, f.sample(-92)) }
+    }
+
+    @Test fun customCalibrationRequiresDistinctPointsAndUsesBothThresholds() {
+        assertNull(AccAwayCalibrationPoints(-65, -73).thresholds())
+        val custom = AccAwayCalibrationPoints(-61, -82).thresholds()!!
+        assertEquals(-65, custom.nearRssi)
+        assertEquals(-81, custom.weakRssi)
+        val f = Fixture()
+        f.state.observe(f.token.mac, f.token, on, true, true, customThresholds = custom)
+        assertEquals(AccAwayReminderState.SampleResult.ALERT,
+            listOf(-63, -72, -82, -84, -86).map(f::sample).last())
+    }
+
+    @Test fun calibrationSamplesRequireStableFreshCurrentSessionAndResetBetweenPoints() {
+        val sessions = BleSession(); val first = sessions.begin("bike")
+        try {
+            AccAwayCalibration.begin(first)
+            val generation = AccAwayCalibration.generation
+            AccAwayCalibration.onSample(first, generation, -59, 1_000L)
+            AccAwayCalibration.onSample(first, generation, -61, 3_000L)
+            AccAwayCalibration.onSample(first, generation, -60, 5_000L)
+            assertEquals(-60, AccAwayCalibration.reading(first, 5000L).stable)
+            AccAwayCalibration.resetSamples()
+            AccAwayCalibration.onSample(first, generation, -61, 6000L)
+            assertNull(AccAwayCalibration.reading(first, 6000L).stable)
+            val farGeneration = AccAwayCalibration.generation
+            for ((i, rssi) in listOf(-88, -89, -90).withIndex())
+                AccAwayCalibration.onSample(first, farGeneration, rssi, 7000L + i * 2000L)
+            assertEquals(-89, AccAwayCalibration.reading(first, 11000L).stable)
+            assertNull(AccAwayCalibration.reading(first, 20000L).stable)
+            assertNull(AccAwayCalibration.reading(sessions.begin("bike"), 11000L).stable)
+        } finally { AccAwayCalibration.end() }
+    }
+
+    @Test fun distancePreferencePersistsAndHasMediumFallback() {
+        val setting = AppSetting.getInstance()
+        val prefs = InstrumentationRegistry.getInstrumentation().targetContext.getSharedPreferences("save", 0)
+        val old = setting.accAwayDistance
+        val previouslySaved = prefs.contains("accAwayDistance")
+        try {
+            assertEquals(AccAwayDistance.MEDIUM, AccAwayDistance.fromPreference(null))
+            assertEquals(AccAwayDistance.MEDIUM, AccAwayDistance.fromPreference("invalid"))
+            for (distance in AccAwayDistance.values()) {
+                setting.setAccAwayDistance(distance)
+                assertEquals(distance.name, prefs.getString("accAwayDistance", null))
+                assertEquals(distance, setting.accAwayDistance)
+            }
+        } finally {
+            setting.setAccAwayDistance(old)
+            if (!previouslySaved) prefs.edit().remove("accAwayDistance").commit()
+        }
+    }
+
+    @Test fun actionNoticeIsOneShotAndBoundToSessionAndTime() {
+        val sessions = BleSession()
+        val first = sessions.begin("fixture-bike")
+        try {
+            val id = AccAwayNoticeActions.issue(first, 100L)
+            assertFalse(AccAwayNoticeActions.consume("wrong", first, 200L))
+            assertTrue(AccAwayNoticeActions.consume(id, first, 200L))
+            assertFalse(AccAwayNoticeActions.consume(id, first, 201L))
+            val stale = AccAwayNoticeActions.issue(first, 300L)
+            sessions.invalidate()
+            val second = sessions.begin("fixture-bike")
+            assertFalse(AccAwayNoticeActions.consume(stale, second, 400L))
+            val expired = AccAwayNoticeActions.issue(second, 500L)
+            assertFalse(AccAwayNoticeActions.consume(expired, second, 121_000L))
+            val cancelled = AccAwayNoticeActions.issue(second, 1000L)
+            AccAwayNoticeActions.invalidate()
+            assertFalse(AccAwayNoticeActions.consume(cancelled, second, 1001L))
+        } finally { AccAwayNoticeActions.invalidate() }
+    }
+
+    @Test fun actionPolicyRequiresConfirmedAccAndBlocksReportedRunningEngine() {
+        assertTrue(AccAwayNoticeActions.mayRequestOff(on, off))
+        assertFalse(AccAwayNoticeActions.mayRequestOff(on, on))
+        assertFalse(AccAwayNoticeActions.mayRequestOff(unknown, off))
+        assertFalse(AccAwayNoticeActions.mayRequestLock(on, off))
+        assertFalse(AccAwayNoticeActions.mayRequestLock(unknown, off))
+        assertFalse(AccAwayNoticeActions.mayRequestLock(off, on))
+        assertTrue(AccAwayNoticeActions.mayRequestLock(off, off))
+    }
+
+    @Test
+    @androidx.test.filters.SdkSuppress(minSdkVersion = 31)
+    fun notificationButtonsArePrivateImmutableAndDistinct() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val offIntent = AccAwayReminderActionActivity.actionIntent(context, "fixture-notice", false)
+        val lockIntent = AccAwayReminderActionActivity.actionIntent(context, "fixture-notice", true)
+        assertFalse(offIntent.filterEquals(lockIntent))
+        assertFalse(context.packageManager.getActivityInfo(offIntent.component!!, 0).exported)
+        val offPi = AccAwayReminderActionActivity.pendingIntent(context, "fixture-notice", false)
+        val lockPi = AccAwayReminderActionActivity.pendingIntent(context, "fixture-notice", true)
+        try {
+            assertTrue(offPi.isActivity && offPi.isImmutable)
+            assertTrue(lockPi.isActivity && lockPi.isImmutable)
+            assertNotEquals(offPi, lockPi)
+        } finally { offPi.cancel(); lockPi.cancel() }
     }
 
     @Test fun reminderPreferencePersistsAndCanBeDisabled() {
