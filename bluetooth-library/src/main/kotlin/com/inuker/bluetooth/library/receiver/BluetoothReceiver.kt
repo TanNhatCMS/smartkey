@@ -7,7 +7,7 @@ import android.content.IntentFilter
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
-import android.text.TextUtils
+import androidx.core.content.ContextCompat
 
 import com.inuker.bluetooth.library.receiver.listener.BluetoothReceiverListener
 import com.inuker.bluetooth.library.utils.BluetoothLog
@@ -19,7 +19,7 @@ import java.util.LinkedList
  * Created by dingjikerbo on 2016-11-25.
  */
 
-class BluetoothReceiver private constructor() : BroadcastReceiver(), IBluetoothReceiver, Handler.Callback {
+class BluetoothReceiver internal constructor(context: Context) : IBluetoothReceiver, Handler.Callback {
 
     private val mListeners: HashMap<String, MutableList<BluetoothReceiverListener>> = HashMap()
 
@@ -29,9 +29,12 @@ class BluetoothReceiver private constructor() : BroadcastReceiver(), IBluetoothR
         }
     }
 
-    private val RECEIVERS: Array<AbsBluetoothReceiver> = arrayOf(
+    private val systemReceivers: Array<AbsBluetoothReceiver> = arrayOf(
             BluetoothStateReceiver.newInstance(mDispatcher),
-            BluetoothBondReceiver.newInstance(mDispatcher),
+            BluetoothBondReceiver.newInstance(mDispatcher)
+    )
+
+    private val internalReceivers: Array<AbsBluetoothReceiver> = arrayOf(
             BleConnectStatusChangeReceiver.newInstance(mDispatcher),
             BleCharacterChangeReceiver.newInstance(mDispatcher)
     )
@@ -39,42 +42,32 @@ class BluetoothReceiver private constructor() : BroadcastReceiver(), IBluetoothR
     private val mHandler: Handler = Handler(Looper.getMainLooper(), this)
 
     init {
-        BluetoothUtils.registerReceiver(this, getIntentFilter())
+        // Keep the two channels physically separate: the privileged Bluetooth process
+        // needs EXPORTED for its protected system actions, while library data must be private.
+        registerChannel(context, systemReceivers, ContextCompat.RECEIVER_EXPORTED)
+        registerChannel(context, internalReceivers, ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
-    private fun getIntentFilter(): IntentFilter {
+    private fun registerChannel(context: Context, receivers: Array<AbsBluetoothReceiver>, flags: Int) {
         val filter = IntentFilter()
-        for (receiver in RECEIVERS) {
-            val actions = receiver.getActions()
-            for (action in actions) {
+        for (receiver in receivers) {
+            for (action in receiver.getActions()) {
                 filter.addAction(action)
             }
         }
-        return filter
-    }
+        ContextCompat.registerReceiver(context, object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent?) {
+                if (intent == null) return
+                val action = intent.action ?: return
 
-    override fun onReceive(context: Context, intent: Intent?) {
-        if (intent == null) {
-            return
-        }
-
-        val action = intent.action
-
-        if (TextUtils.isEmpty(action)) {
-            return
-        }
-
-        BluetoothLog.v(String.format("BluetoothReceiver onReceive: %s", action))
-
-        for (receiver in RECEIVERS) {
-            if (!receiver.containsAction(action)) {
-                continue
+                BluetoothLog.v(String.format("BluetoothReceiver onReceive: %s", action))
+                for (receiver in receivers) {
+                    if (receiver.containsAction(action) && receiver.onReceive(context, intent)) {
+                        return
+                    }
+                }
             }
-
-            if (receiver.onReceive(context, intent)) {
-                return
-            }
-        }
+        }, filter, flags)
     }
 
     override fun register(listener: BluetoothReceiverListener) {
@@ -111,7 +104,7 @@ class BluetoothReceiver private constructor() : BroadcastReceiver(), IBluetoothR
             if (mReceiver == null) {
                 synchronized(BluetoothReceiver::class.java) {
                     if (mReceiver == null) {
-                        mReceiver = BluetoothReceiver()
+                        mReceiver = BluetoothReceiver(requireNotNull(BluetoothUtils.getContext()))
                     }
                 }
             }

@@ -13,7 +13,6 @@ import android.content.Intent
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.os.Message
 
 import com.inuker.bluetooth.library.Constants
 import com.inuker.bluetooth.library.RuntimeChecker
@@ -32,15 +31,11 @@ import com.inuker.bluetooth.library.utils.ByteUtils
 import com.inuker.bluetooth.library.utils.BluetoothLog
 import com.inuker.bluetooth.library.utils.BluetoothUtils
 import com.inuker.bluetooth.library.utils.GattCompat
-import com.inuker.bluetooth.library.utils.proxy.ProxyBulk
-import com.inuker.bluetooth.library.utils.proxy.ProxyInterceptor
-import com.inuker.bluetooth.library.utils.proxy.ProxyUtils
 
-import java.lang.reflect.Method
 import java.util.UUID
 
 @SuppressLint("MissingPermission")
-class BleConnectWorker(mac: String, runtimeChecker: RuntimeChecker) : Handler.Callback, IBleConnectWorker, IBluetoothGattResponse, ProxyInterceptor, RuntimeChecker {
+class BleConnectWorker(mac: String, runtimeChecker: RuntimeChecker) : IBleConnectWorker, IBluetoothGattResponse, RuntimeChecker {
 
     private var mBluetoothGatt: BluetoothGatt? = null
 
@@ -48,7 +43,21 @@ class BleConnectWorker(mac: String, runtimeChecker: RuntimeChecker) : Handler.Ca
 
     private var mGattResponseListener: GattResponseListener? = null
 
-    private var mWorkerHandler: Handler
+    private val mWorkerHandler = Handler(Looper.myLooper()!!)
+
+    // Compare the originating GATT on the worker thread, after any queued close/reopen.
+    private val callbackDispatcher = GattCallbackDispatcher<BluetoothGatt>(
+        enqueue = { callback ->
+            mWorkerHandler.post {
+                try {
+                    callback()
+                } catch (e: Throwable) {
+                    BluetoothLog.e(e)
+                }
+            }
+        },
+        currentGatt = { mBluetoothGatt }
+    )
 
     @Volatile
     private var mConnectStatus = 0
@@ -57,13 +66,7 @@ class BleConnectWorker(mac: String, runtimeChecker: RuntimeChecker) : Handler.Ca
 
     private var mDeviceProfile: MutableMap<UUID, MutableMap<UUID, BluetoothGattCharacteristic>> = HashMap()
 
-    private var mBluetoothGattResponse: IBluetoothGattResponse
-
     private var mRuntimeChecker: RuntimeChecker
-
-    companion object {
-        private const val MSG_GATT_RESPONSE = 0x120
-    }
 
     init {
         val adapter: BluetoothAdapter? = BluetoothUtils.getBluetoothAdapter()
@@ -74,8 +77,6 @@ class BleConnectWorker(mac: String, runtimeChecker: RuntimeChecker) : Handler.Ca
         }
 
         mRuntimeChecker = runtimeChecker
-        mWorkerHandler = Handler(Looper.myLooper()!!, this)
-        mBluetoothGattResponse = ProxyUtils.getProxy(this, IBluetoothGattResponse::class.java, this)
     }
 
     private fun refreshServiceProfile() {
@@ -250,7 +251,7 @@ class BleConnectWorker(mac: String, runtimeChecker: RuntimeChecker) : Handler.Ca
         val intent = Intent(Constants.ACTION_CONNECT_STATUS_CHANGED)
         intent.putExtra(Constants.EXTRA_MAC, mBluetoothDevice.getAddress())
         intent.putExtra(Constants.EXTRA_STATUS, status)
-        BluetoothUtils.sendBroadcast(intent)
+        BluetoothUtils.sendInternalBroadcast(intent)
     }
 
     private fun broadcastCharacterChanged(service: UUID, character: UUID, value: ByteArray) {
@@ -259,7 +260,7 @@ class BleConnectWorker(mac: String, runtimeChecker: RuntimeChecker) : Handler.Ca
         intent.putExtra(Constants.EXTRA_SERVICE_UUID, service)
         intent.putExtra(Constants.EXTRA_CHARACTER_UUID, character)
         intent.putExtra(Constants.EXTRA_BYTE_VALUE, value)
-        BluetoothUtils.sendBroadcast(intent)
+        BluetoothUtils.sendInternalBroadcast(intent)
     }
 
     @Suppress("DEPRECATION")
@@ -274,7 +275,7 @@ class BleConnectWorker(mac: String, runtimeChecker: RuntimeChecker) : Handler.Ca
         }
 
         val context = BluetoothUtils.getContext()
-        val callback: BluetoothGattCallback = BluetoothGattResponse(mBluetoothGattResponse)
+        val callback: BluetoothGattCallback = BluetoothGattResponse(this, callbackDispatcher::dispatch)
 
         // BluetoothGattConnectionSettings chỉ có từ API 37 nên chưa dùng được (minSdk 24);
         // bản deprecated vẫn là API duy nhất, giữ nguyên hành vi LE + PHY 1M.
@@ -303,10 +304,8 @@ class BleConnectWorker(mac: String, runtimeChecker: RuntimeChecker) : Handler.Ca
         BluetoothLog.v(String.format("closeGatt for %s", getAddress()))
 
         val gatt = mBluetoothGatt
-        if (gatt != null) {
-            gatt.close()
-            mBluetoothGatt = null
-        }
+        mBluetoothGatt = null
+        gatt?.close()
 
         mGattResponseListener?.onConnectStatusChanged(false)
 
@@ -659,19 +658,6 @@ class BleConnectWorker(mac: String, runtimeChecker: RuntimeChecker) : Handler.Ca
 
     private fun isCharacteristicIndicatable(characteristic: BluetoothGattCharacteristic?): Boolean {
         return characteristic != null && (characteristic.getProperties() and BluetoothGattCharacteristic.PROPERTY_INDICATE) != 0
-    }
-
-    override fun handleMessage(msg: Message): Boolean {
-        if (msg.what == MSG_GATT_RESPONSE) {
-            ProxyBulk.safeInvoke(msg.obj)
-        }
-        return true
-    }
-
-    override fun onIntercept(`object`: Any, method: Method, args: Array<Any?>): Boolean {
-        mWorkerHandler.obtainMessage(MSG_GATT_RESPONSE,
-                ProxyBulk(`object`, method, args)).sendToTarget()
-        return true
     }
 
     override fun checkRuntime() {

@@ -7,13 +7,14 @@ plugins {
 // com.kotlinx:Android-BluetoothKit:1.4.2 because that build registers its
 // BroadcastReceiver without RECEIVER_EXPORTED/NOT_EXPORTED, which throws
 // SecurityException on Android 14+ at targetSdk 34+. The patch lives in
-// BluetoothUtils#registerGlobalReceiver.
+// BluetoothReceiver and BluetoothUtils#registerSystemReceiver.
 android {
     namespace = 'com.inuker.bluetooth.library'
     compileSdk = 37
 
     defaultConfig {
         minSdk = 24
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
 
     compileOptions {
@@ -29,6 +30,8 @@ android {
 }
 
 dependencies {
-    // ContextCompat.registerReceiver back-port of the RECEIVER_EXPORTED flag.
+    // ContextCompat.registerReceiver back-port of receiver visibility flags.
     implementation 'androidx.core:core:1.20.0'
+    androidTestImplementation 'androidx.test.ext:junit:1.3.0'
+    androidTestImplementation 'androidx.test:runner:1.7.0'
 }

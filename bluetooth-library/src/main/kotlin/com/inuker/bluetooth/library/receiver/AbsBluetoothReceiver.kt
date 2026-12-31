@@ -4,11 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
-import android.text.TextUtils
 
 import com.inuker.bluetooth.library.BluetoothContext
 import com.inuker.bluetooth.library.receiver.listener.BluetoothReceiverListener
-import com.inuker.bluetooth.library.utils.ListUtils
 
 import java.util.Collections
 
@@ -25,11 +23,7 @@ abstract class AbsBluetoothReceiver protected constructor(dispatcher: IReceiverD
     protected var mDispatcher: IReceiverDispatcher = dispatcher
 
     internal fun containsAction(action: String?): Boolean {
-        val actions = getActions()
-        if (ListUtils.isEmpty(actions) && !TextUtils.isEmpty(action)) {
-            return actions.contains(action!!)
-        }
-        return false
+        return !action.isNullOrEmpty() && getActions().contains(action)
     }
 
     protected fun getListeners(clazz: Class<*>): List<BluetoothReceiverListener> {
