@@ -82,7 +82,7 @@ abstract class BleRequest(response: BleGeneralResponse?) : IBleConnectWorker, IB
                     response.onResponse(code, mExtra)
                 }
             } catch (e: Throwable) {
-                e.printStackTrace()
+                BluetoothLog.e(e)
             }
         }
     }

@@ -133,7 +133,7 @@ class BluetoothSearchRequest(request: SearchRequest) : Handler.Callback {
         }
 
         override fun onDeviceFounded(device: SearchResult) {
-            BluetoothLog.v(String.format("onDeviceFounded %s", device))
+            BluetoothLog.v("onDeviceFounded")
             notifyDeviceFounded(device)
         }
 

@@ -4,7 +4,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Ring buffer of BLE traffic between the app and the lock (TX/RX/SIM). */
+/** Redacted diagnostic ring buffer: directions, lengths, state and result, never raw payloads. */
 object BleLogStore {
 
     const val DIR_TX = "Gửi"
@@ -28,8 +28,8 @@ object BleLogStore {
         entries.addLast(
             Entry(
                 System.currentTimeMillis(), dir,
-                data.joinToString(" ") { String.format("%02X", it) },
-                note
+                "payload hidden • ${data.size} B",
+                if (dir == "SIM") note else describe(data, dir)
             )
         )
         while (entries.size > MAX) entries.removeFirst()
@@ -49,7 +49,7 @@ object BleLogStore {
         }
     }
 
-    /** Human-readable meaning of a known protocol frame, with decoded field values. */
+    /** Diagnostic description of a frame; authentication/identity fields are never rendered. */
     fun describe(data: ByteArray, dir: String = ""): String {
         if (data.isEmpty()) return ""
         return when (data[0]) {
@@ -83,8 +83,7 @@ object BleLogStore {
     private fun describePwdSync(data: ByteArray): String {
         val sub = data.getOrNull(1)?.toInt()?.and(0xFF)
         if (sub == 4 && data.size >= 6) {
-            val pwd = bytesToUint32(data[2], data[3], data[4], data[5])
-            return "Đồng bộ mật khẩu: %06d".format(pwd)
+            return "Đồng bộ mật khẩu (đã ẩn giá trị)"
         }
         if (sub == 0) return "Hỏi mật khẩu khóa"
         return "Lệnh mật khẩu 0xB0 (sub=0x%02X)".format(sub ?: 0)
@@ -132,9 +131,7 @@ object BleLogStore {
     private fun describeChangePwd(data: ByteArray, dir: String): String {
         val len = data.getOrNull(1)?.toInt()?.and(0xFF) ?: 0
         if (!isRx(dir) && len == 8 && data.size >= 10) {
-            val oldPwd = bytesToUint32(data[2], data[3], data[4], data[5])
-            val newPwd = bytesToUint32(data[6], data[7], data[8], data[9])
-            return "Đổi mật khẩu: %06d → %06d".format(oldPwd, newPwd)
+            return "Đổi mật khẩu (đã ẩn giá trị)"
         }
         val status = data.getOrNull(2)?.toInt()?.and(0xFF)
         return when (status) {
@@ -151,8 +148,7 @@ object BleLogStore {
     private fun describeRename(data: ByteArray, dir: String): String {
         val len = data.getOrNull(1)?.toInt()?.and(0xFF) ?: 0
         if (!isRx(dir) && len in 1..13 && data.size >= 2 + len) {
-            val name = String(data, 2, len, Charsets.UTF_8)
-            return "Đổi tên thiết bị: \"$name\""
+            return "Đổi tên thiết bị (đã ẩn tên)"
         }
         val status = data.getOrNull(2)?.toInt()?.and(0xFF)
         val hasTrailingGarbage = isRx(dir) && data.size == 16 &&
@@ -240,10 +236,4 @@ object BleLogStore {
         }
     }
 
-    private fun bytesToUint32(b0: Byte, b1: Byte, b2: Byte, b3: Byte): Long {
-        return ((b0.toLong() and 0xFF) shl 24) or
-            ((b1.toLong() and 0xFF) shl 16) or
-            ((b2.toLong() and 0xFF) shl 8) or
-            (b3.toLong() and 0xFF)
-    }
 }

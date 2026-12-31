@@ -5,6 +5,7 @@ import org.json.JSONObject
 import vn.io.tannhatcms.smartkey.ble.BleAesUtils
 import vn.io.tannhatcms.smartkey.ble.MyApplication
 import vn.io.tannhatcms.smartkey.log.AppLog
+import vn.io.tannhatcms.smartkey.security.CredentialStorage
 
 /** A paired bike profile (one lock device). */
 data class BleProfile(val mac: String, val name: String)
@@ -16,6 +17,7 @@ class AppSetting private constructor() {
     var isShakeOn: Boolean = false
     @JvmField
     var password: String = "123456"
+    val hasUsableCredential: Boolean get() = password.toIntOrNull() != null
     @JvmField
     var logoString: String = ""
     @JvmField
@@ -57,7 +59,7 @@ class AppSetting private constructor() {
         parkLng = mSharedPreferences.getFloat("parkLng", 0.0f)
         parkTime = mSharedPreferences.getLong("parkTime", 0L)
         shakeLevel = level
-        password = mSharedPreferences.getString("password", "123456") ?: "123456"
+        password = CredentialStorage.read(mSharedPreferences, "123456") ?: ""
         logoString = mSharedPreferences.getString("logoString", "") ?: ""
         bindMac = mSharedPreferences.getString("bindMac", "") ?: ""
         bindDeviceName = mSharedPreferences.getString("bindDeviceName", "BDB_DEFAULT") ?: "BDB_DEFAULT"
@@ -75,7 +77,7 @@ class AppSetting private constructor() {
             AppLog.e("AppSetting", "profiles parse failed", e)
         }
         AppLog.d("AppSetting", "getShakeLevel=$shakeLevel")
-        BleAesUtils.setNewKey(password)
+        if (hasUsableCredential) BleAesUtils.setNewKey(password)
     }
 
     fun setBooleanPref(key: String, value: Boolean) {
@@ -145,7 +147,7 @@ class AppSetting private constructor() {
         MyApplication.getInstance().applicationContext
             .getSharedPreferences("save", 0)
             .edit().putString("bindMac", bindMac).commit()
-        AppLog.d("AppSetting", "setBindMac=$bindMac")
+        AppLog.d("AppSetting", "setBindMac updated")
     }
 
     fun setShakeLevel(level: Int, shakeOn: Boolean) {
@@ -163,10 +165,12 @@ class AppSetting private constructor() {
     }
 
     fun setPassword(newPwd: String) {
+        if (newPwd.toIntOrNull() == null) return
         password = newPwd
-        MyApplication.getInstance().applicationContext
-            .getSharedPreferences("save", 0)
-            .edit().putString("password", newPwd).commit()
+        val preferences = MyApplication.getInstance().applicationContext.getSharedPreferences("save", 0)
+        if (!CredentialStorage.write(preferences, newPwd)) {
+            AppLog.w("AppSetting", "Credential was not saved; available for this session only")
+        }
         // Never log the password itself: AppLog is persisted to a file and can
         // be shared from the in-app viewer.
         AppLog.d("AppSetting", "setPassword length=${newPwd.length}")
@@ -177,7 +181,7 @@ class AppSetting private constructor() {
         MyApplication.getInstance().applicationContext
             .getSharedPreferences("save", 0)
             .edit().putString("logoString", logo).commit()
-        AppLog.d("AppSetting", "setLogoString=$logo")
+        AppLog.d("AppSetting", "setLogoString updated")
     }
 
     fun setParkLocation(lat: Float, lng: Float, time: Long) {

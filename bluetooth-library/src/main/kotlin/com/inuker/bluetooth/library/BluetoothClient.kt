@@ -16,7 +16,6 @@ import com.inuker.bluetooth.library.search.SearchRequest
 import com.inuker.bluetooth.library.search.response.SearchResponse
 import com.inuker.bluetooth.library.utils.BluetoothLog
 import com.inuker.bluetooth.library.utils.BluetoothUtils
-import com.inuker.bluetooth.library.utils.ByteUtils
 import com.inuker.bluetooth.library.utils.proxy.ProxyUtils
 import java.util.UUID
 
@@ -59,8 +58,8 @@ class BluetoothClient(context: Context?) : IBluetoothClient {
     }
 
     override fun write(mac: String?, service: UUID?, character: UUID?, value: ByteArray?, response: BleWriteResponse?) {
-        BluetoothLog.v(String.format("write character for %s: service = %s, character = %s, value = %s",
-                mac, service, character, ByteUtils.byteToString(value)))
+        BluetoothLog.v(String.format("write character for %s: service = %s, character = %s, payload length = %s",
+                mac, service, character, (value?.size ?: 0).toString() + " bytes"))
 
         val uiResponse = ProxyUtils.getUIProxy<BleWriteResponse>(response!!)
         mClient.write(mac, service, character, value, uiResponse)
@@ -81,7 +80,7 @@ class BluetoothClient(context: Context?) : IBluetoothClient {
     }
 
     override fun writeNoRsp(mac: String?, service: UUID?, character: UUID?, value: ByteArray?, response: BleWriteResponse?) {
-        BluetoothLog.v(String.format("writeNoRsp %s: service = %s, character = %s, value = %s", mac, service, character, ByteUtils.byteToString(value)))
+        BluetoothLog.v(String.format("writeNoRsp %s: service = %s, character = %s, payload length = %s", mac, service, character, (value?.size ?: 0).toString() + " bytes"))
 
         val uiResponse = ProxyUtils.getUIProxy<BleWriteResponse>(response!!)
         mClient.writeNoRsp(mac, service, character, value, uiResponse)
@@ -180,6 +179,8 @@ class BluetoothClient(context: Context?) : IBluetoothClient {
         return BluetoothUtils.isBluetoothEnabled()
     }
 
+    @Deprecated("Use BluetoothAdapter.ACTION_REQUEST_ENABLE from an Activity")
+    @Suppress("DEPRECATION")
     fun openBluetooth(): Boolean {
         return BluetoothUtils.openBluetooth()
     }

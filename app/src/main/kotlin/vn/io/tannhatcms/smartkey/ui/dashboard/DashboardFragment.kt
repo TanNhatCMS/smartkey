@@ -31,6 +31,7 @@ import vn.io.tannhatcms.smartkey.AppSetting
 import vn.io.tannhatcms.smartkey.ble.MessageEvent
 import vn.io.tannhatcms.smartkey.ble.MyApplication
 import vn.io.tannhatcms.smartkey.log.AppLog
+import vn.io.tannhatcms.smartkey.update.AppUpdater
 import org.greenrobot.eventbus.EventBus
 import org.greenrobot.eventbus.Subscribe
 import org.greenrobot.eventbus.ThreadMode
@@ -39,6 +40,11 @@ import java.util.Date
 import java.util.Locale
 
 class DashboardFragment : Fragment() {
+
+    private val updatePermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            activity?.let(AppUpdater::onInstallPermissionResult)
+        }
 
     private val bikeImagePicker =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -143,7 +149,9 @@ class DashboardFragment : Fragment() {
             startActivity(Intent(context, vn.io.tannhatcms.smartkey.ui.debug.AppLogActivity::class.java))
         }
         root.findViewById<View>(R.id.row_update).setOnClickListener {
-            activity?.let { vn.io.tannhatcms.smartkey.update.AppUpdater.checkAndPrompt(it) }
+            activity?.let { host ->
+                AppUpdater.checkAndPrompt(host) { intent -> updatePermissionLauncher.launch(intent) }
+            }
         }
         auto_box = root.findViewById(R.id.checkbox_auto) as CompoundButton
         shake_box = root.findViewById(R.id.checkbox_shake) as CompoundButton

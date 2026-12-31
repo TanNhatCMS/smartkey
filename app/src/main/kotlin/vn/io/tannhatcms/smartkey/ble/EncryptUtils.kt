@@ -1,5 +1,6 @@
 package vn.io.tannhatcms.smartkey.ble
 
+import vn.io.tannhatcms.smartkey.log.AppLog
 import javax.crypto.Cipher
 import javax.crypto.spec.SecretKeySpec
 
@@ -43,7 +44,7 @@ object EncryptUtils {
             }
             cipher.doFinal(data)
         } catch (e: Throwable) {
-            e.printStackTrace()
+            AppLog.w("BLE", "AES operation failed: ${e.javaClass.simpleName}")
             null
         }
     }
