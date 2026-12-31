@@ -250,7 +250,7 @@ class BleConnectWorker(mac: String, runtimeChecker: RuntimeChecker) : Handler.Ca
         val intent = Intent(Constants.ACTION_CONNECT_STATUS_CHANGED)
         intent.putExtra(Constants.EXTRA_MAC, mBluetoothDevice.getAddress())
         intent.putExtra(Constants.EXTRA_STATUS, status)
-        BluetoothUtils.sendBroadcast(intent)
+        BluetoothUtils.sendInternalBroadcast(intent)
     }
 
     private fun broadcastCharacterChanged(service: UUID, character: UUID, value: ByteArray) {
@@ -259,7 +259,7 @@ class BleConnectWorker(mac: String, runtimeChecker: RuntimeChecker) : Handler.Ca
         intent.putExtra(Constants.EXTRA_SERVICE_UUID, service)
         intent.putExtra(Constants.EXTRA_CHARACTER_UUID, character)
         intent.putExtra(Constants.EXTRA_BYTE_VALUE, value)
-        BluetoothUtils.sendBroadcast(intent)
+        BluetoothUtils.sendInternalBroadcast(intent)
     }
 
     @Suppress("DEPRECATION")

@@ -46,42 +46,22 @@ class BluetoothUtils {
             getHandler().post(runnable)
         }
 
+        /** System Bluetooth broadcasts may come from a privileged Bluetooth process, not the system UID. */
         @JvmStatic
-        fun registerReceiver(receiver: BroadcastReceiver, filter: IntentFilter) {
-            registerGlobalReceiver(receiver, filter)
-        }
-
-        @JvmStatic
-        private fun registerGlobalReceiver(receiver: BroadcastReceiver, filter: IntentFilter) {
-            // RECEIVER_EXPORTED: the library receives system Bluetooth broadcasts
-            // and broadcasts sent from its own service; required on Android 14+
-            // (targetSdk 34+), ContextCompat back-ports the flag to older APIs.
+        internal fun registerSystemReceiver(receiver: BroadcastReceiver, filter: IntentFilter) {
             ContextCompat.registerReceiver(getContext()!!, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
         }
 
         @JvmStatic
         fun unregisterReceiver(receiver: BroadcastReceiver) {
-            unregisterGlobalReceiver(receiver)
-        }
-
-        @JvmStatic
-        private fun unregisterGlobalReceiver(receiver: BroadcastReceiver) {
             getContext()!!.unregisterReceiver(receiver)
         }
 
-        @JvmStatic
-        fun sendBroadcast(intent: Intent) {
-            sendGlobalBroadcast(intent)
-        }
-
-        @JvmStatic
-        fun sendBroadcast(action: String) {
-            sendGlobalBroadcast(Intent(action))
-        }
-
-        @JvmStatic
-        private fun sendGlobalBroadcast(intent: Intent) {
-            getContext()!!.sendBroadcast(intent)
+        /** Library events stay within the host app; do not broadcast characteristic data globally. */
+        internal fun sendInternalBroadcast(intent: Intent, context: Context = getContext()!!) {
+            require(intent.action == Constants.ACTION_CONNECT_STATUS_CHANGED ||
+                    intent.action == Constants.ACTION_CHARACTER_CHANGED)
+            context.sendBroadcast(Intent(intent).setPackage(context.packageName))
         }
 
         @JvmStatic

@@ -55,7 +55,7 @@ class BluetoothClassicSearcher private constructor() : BluetoothSearcher() {
             mReceiver = BluetoothSearchReceiver()
             val intentFilter = IntentFilter()
             intentFilter.addAction(BluetoothDevice.ACTION_FOUND)
-            BluetoothUtils.registerReceiver(mReceiver!!, intentFilter)
+            BluetoothUtils.registerSystemReceiver(mReceiver!!, intentFilter)
         }
     }
 
