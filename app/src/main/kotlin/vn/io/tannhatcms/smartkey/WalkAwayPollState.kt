@@ -34,6 +34,12 @@ internal class WalkAwayPollState(
 
     fun isPolling(token: BleSession.Token): Boolean = connection == token
 
+    /** Reset legacy lock evidence without starting another transport read. */
+    fun resetExcursion() {
+        misses = 0
+        requestedInExcursion = false
+    }
+
     fun beginRead(token: BleSession.Token, elapsedMs: Long): Read? {
         if (!isPolling(token)) return null
         val previous = pending
@@ -49,10 +55,10 @@ internal class WalkAwayPollState(
     fun isCurrentRead(read: Read): Boolean = isPolling(read.connection) && pending == read
 
     /** Returns true once per consecutive far-signal excursion, after valid samples only. */
-    fun completeRead(read: Read, rssi: Int?): Boolean {
+    fun completeRead(read: Read, rssi: Int?, countForLock: Boolean = true): Boolean {
         if (!isCurrentRead(read)) return false
         pending = null
-        if (rssi == null) {
+        if (!countForLock || rssi == null) {
             misses = 0
             return false
         }

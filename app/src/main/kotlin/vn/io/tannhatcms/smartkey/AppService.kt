@@ -1,5 +1,6 @@
 package vn.io.tannhatcms.smartkey
 
+import android.Manifest
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -9,6 +10,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.content.pm.PackageManager
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -23,6 +25,7 @@ import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import vn.io.tannhatcms.smartkey.R
 import com.inuker.bluetooth.library.connect.response.BleReadRssiResponse
@@ -31,6 +34,7 @@ import vn.io.tannhatcms.smartkey.ble.EventType
 import vn.io.tannhatcms.smartkey.ble.MessageEvent
 import vn.io.tannhatcms.smartkey.ble.MyApplication
 import vn.io.tannhatcms.smartkey.ble.AccPowerPolicy
+import vn.io.tannhatcms.smartkey.ble.ConfirmedSwitchState
 import vn.io.tannhatcms.smartkey.log.AppLog
 import org.greenrobot.eventbus.EventBus
 import org.greenrobot.eventbus.Subscribe
@@ -51,6 +55,9 @@ class AppService : Service() {
     private var shakeListening = false
     private val handler = Handler(Looper.getMainLooper())
     private val walkAwayPoll = WalkAwayPollState(WALKAWAY_RSSI_THRESHOLD, WALKAWAY_MISS_LIMIT)
+    private val accAwayReminder = AccAwayReminderState()
+    private var autoLockWasEligible = false
+    private var autoLockEpoch = 0L
     private var foregroundStarted = false
     private var eventBusRegistered = false
     private val serviceStartTimeMs = System.currentTimeMillis()
@@ -93,6 +100,9 @@ class AppService : Service() {
             }
             val request = walkAwayPoll.beginRead(token, SystemClock.elapsedRealtime())
             if (request != null) {
+                val reminderGeneration = accAwayReminder.generation
+                val lockEpoch = autoLockEpoch
+                val lockAtRead = autoLockWasEligible
                 val app = MyApplication.getInstance()
                 val client = app.bluetoothClient
                 if (client != null) {
@@ -102,11 +112,24 @@ class AppService : Service() {
                             // cannot contribute signal samples or trigger a command.
                             if (eligibleWalkAwayConnection() != token) return
                             if (!walkAwayPoll.isCurrentRead(request)) return
-                            val rssi = if (code == 0) data else null
+                            val rssi = if (code == 0) data?.takeIf { it in -120..-1 } else null
                             AppLog.d("WalkAway", "RSSI sample available=${rssi != null} value=$rssi")
-                            if (walkAwayPoll.completeRead(request, rssi) &&
-                                app.hasDeviceState && !app.lenzeSwitch.isLocked &&
-                                app.isCurrentConnection(token) && AppSetting.getInstance().isWalkAwayLockOn
+                            // One shared RSSI read; separate passive reminder and existing lock policy.
+                            val allowLock = lockAtRead && lockEpoch == autoLockEpoch && canAutoLock()
+                            val lockRequested = walkAwayPoll.completeRead(request, rssi, allowLock)
+                            val setting = AppSetting.getInstance()
+                            if (setting.isAccAwayReminderOn &&
+                                app.confirmedAccState() == ConfirmedSwitchState.ON &&
+                                bluetoothTransportAvailable()
+                            ) {
+                                when (accAwayReminder.onSample(token, reminderGeneration, rssi, SystemClock.elapsedRealtime())) {
+                                    AccAwayReminderState.SampleResult.ALERT -> showAccAwayReminder()
+                                    AccAwayReminderState.SampleResult.RETURNED_NEAR -> cancelAccAwayReminder()
+                                    AccAwayReminderState.SampleResult.NONE -> Unit
+                                }
+                            }
+                            if (lockRequested && app.hasDeviceState && !app.lenzeSwitch.isLocked &&
+                                app.isCurrentConnection(token) && canAutoLock()
                             ) {
                                 AppLog.i("WalkAway", "lock requested; awaiting device state")
                                 app.sendQuickCommand(MyApplication.CMD_LOCK)
@@ -114,7 +137,8 @@ class AppService : Service() {
                         }
                     })
                 } else {
-                    walkAwayPoll.completeRead(request, null)
+                    walkAwayPoll.completeRead(request, null, false)
+                    accAwayReminder.onSample(token, reminderGeneration, null, SystemClock.elapsedRealtime())
                 }
             }
             handler.postDelayed(this, WALKAWAY_POLL_MS)
@@ -372,14 +396,45 @@ class AppService : Service() {
         }
     }
 
+    private fun bluetoothTransportAvailable(): Boolean =
+        try {
+            val helper = BlePermissionHelper(this)
+            helper.isConnectPermission && helper.isEnableBluetooth
+        } catch (_: SecurityException) {
+            false
+        }
+
+    private fun canAutoLock(): Boolean =
+        AccAwayReminderState.autoLockEligible(
+            AppSetting.getInstance().isWalkAwayLockOn,
+            MyApplication.getInstance().confirmedAccState()
+        )
+
     private fun eligibleWalkAwayConnection(): BleSession.Token? {
-        if (!foregroundStarted || !AppSetting.getInstance().isWalkAwayLockOn) return null
+        if (!foregroundStarted || !bluetoothTransportAvailable()) return null
         val app = MyApplication.getInstance()
-        if (!app.hasDeviceState) return null
+        val reminderEligible = AppSetting.getInstance().isAccAwayReminderOn &&
+            app.confirmedAccState() == ConfirmedSwitchState.ON
+        if (!app.hasDeviceState || (!canAutoLock() && !reminderEligible)) return null
         return app.activeConnectionToken()
     }
 
     private fun reconcileWalkAwayPoll() {
+        val app = MyApplication.getInstance()
+        val settings = AppSetting.getInstance()
+        // No action on disconnection: loss of radio alone isn't proof of leaving.
+        if (accAwayReminder.observe(
+                settings.bindMac, app.activeConnectionToken(), app.confirmedAccState(),
+                settings.isAccAwayReminderOn, foregroundStarted && bluetoothTransportAvailable()
+            )
+        ) cancelAccAwayReminder()
+
+        val autoLockEligible = canAutoLock()
+        if (autoLockWasEligible != autoLockEligible) {
+            autoLockWasEligible = autoLockEligible
+            autoLockEpoch++
+            walkAwayPoll.resetExcursion()
+        }
         val token = eligibleWalkAwayConnection()
         if (token == null) {
             stopWalkAwayPoll()
@@ -394,6 +449,60 @@ class AppService : Service() {
     private fun stopWalkAwayPoll() {
         walkAwayPoll.stop()
         handler.removeCallbacks(walkAwayRunnable)
+    }
+
+    private fun cancelAccAwayReminder() {
+        (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+            .cancel(ACC_AWAY_NOTIF_ID)
+    }
+
+    private fun showAccAwayReminder() {
+        if (!foregroundStarted || !AppSetting.getInstance().isAccAwayReminderOn ||
+            MyApplication.getInstance().confirmedAccState() != ConfirmedSwitchState.ON ||
+            !bluetoothTransportAvailable()
+        ) return
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
+                this, Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) return
+        if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) return
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(NotificationChannel(
+                ACC_AWAY_CHANNEL_ID, getString(R.string.acc_away_channel),
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = getString(R.string.acc_away_channel_description)
+                enableVibration(true)
+                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+            })
+            if (nm.getNotificationChannel(ACC_AWAY_CHANNEL_ID)?.importance == NotificationManager.IMPORTANCE_NONE) return
+        }
+        val body = getString(R.string.acc_away_notification_body)
+        val openApp = PendingIntent.getActivity(
+            this, ACC_AWAY_NOTIF_ID,
+            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(this, ACC_AWAY_CHANNEL_ID)
+            .setSmallIcon(notificationSmallIconRes())
+            .setContentTitle(getString(R.string.acc_away_notification_title))
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(false)
+            .setContentIntent(openApp)
+            .build()
+        try {
+            nm.notify(ACC_AWAY_NOTIF_ID, notification)
+            AppLog.i("AccAway", "Reminder posted for confirmed ACC and sustained weakening")
+        } catch (_: SecurityException) {
+            // Permission may have changed since the eligibility checks.
+        }
     }
 
     private fun saveParkLocation() {
@@ -411,6 +520,8 @@ class AppService : Service() {
         /** Kênh cũ (importance DEFAULT) — xoá khi nâng cấp để không trùng trong Cài đặt. */
         private val OLD_CHANNEL_IDS = arrayOf("bdb_ble_service", "bdb_ble_service_v2")
         private const val NOTIF_ID = 1001
+        private const val ACC_AWAY_NOTIF_ID = 1002
+        private const val ACC_AWAY_CHANNEL_ID = "smartkey_acc_away_reminder"
         private const val WALKAWAY_RSSI_THRESHOLD = -80
         private const val WALKAWAY_MISS_LIMIT = 3
         private const val WALKAWAY_POLL_MS = 10000L

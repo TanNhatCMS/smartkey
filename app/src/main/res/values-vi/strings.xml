@@ -214,4 +214,11 @@
     <string name="quick_action_requested">Đã yêu cầu thao tác. Kiểm tra trạng thái thiết bị để xác nhận.</string>
     <string name="quick_action_open_app">Mở SmartKey để xác nhận thao tác.</string>
     <string name="widget_status_unknown">—</string>
+    <string name="setting_acc_away_reminder">Nhắc quên tắt ACC khi rời xe</string>
+    <string name="setting_acc_away_reminder_sub">Nhắc khi ACC đang bật và tín hiệu Bluetooth yếu dần; không tự tắt nguồn.</string>
+    <string name="acc_away_channel">Nhắc quên tắt ACC</string>
+    <string name="acc_away_channel_description">Cảnh báo khi có dấu hiệu đi xa xe mà ACC vẫn bật.</string>
+    <string name="acc_away_notification_title">Bạn có quên tắt ACC?</string>
+    <string name="acc_away_notification_body">Tín hiệu Bluetooth yếu dần và ACC được ghi nhận vẫn bật. Hãy kiểm tra xe.</string>
+    <string name="acc_away_permission_hint">Bật quyền thông báo để nhận lời nhắc khi rời xe.</string>
 </resources>
