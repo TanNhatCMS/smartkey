@@ -25,6 +25,8 @@ import vn.io.tannhatcms.smartkey.ActivityUtil
 import vn.io.tannhatcms.smartkey.AppSetting
 import vn.io.tannhatcms.smartkey.BleListActivity
 import vn.io.tannhatcms.smartkey.ble.LenzeSwitch
+import vn.io.tannhatcms.smartkey.ble.AccPowerPolicy
+import vn.io.tannhatcms.smartkey.ble.ConfirmedSwitchState
 import vn.io.tannhatcms.smartkey.ble.MessageEvent
 import vn.io.tannhatcms.smartkey.ble.MyApplication
 import vn.io.tannhatcms.smartkey.log.AppLog
@@ -42,6 +44,7 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
     private var textViewPKE: TextView? = null
     var rootView: View? = null
     private var engineClickCount = 0
+    private var displayedPowerCommand: Int? = null
     private val pressSessions = mutableMapOf<Int, vn.io.tannhatcms.smartkey.ble.BleSession.Token>()
     var shouldUpdateLokState = true
     var pressValue = 10
@@ -77,6 +80,7 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
     override fun onDestroyView() {
         super.onDestroyView()
         pressSessions.clear()
+        displayedPowerCommand = null
         handler.removeCallbacksAndMessages(null)
         handlerTimer.removeCallbacksAndMessages(null)
         binding = null
@@ -321,14 +325,29 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
         }
         (root.findViewById<View>(R.id.state2) as TextView).text =
             getString(if (mySwitch.isLocked) R.string.state_locked else R.string.state_unlocked)
-        (root.findViewById<View>(R.id.state3) as TextView).text =
-            getString(if (mySwitch.isAccIsOn) R.string.state_acc_on else R.string.state_acc_off)
-        (root.findViewById<View>(R.id.state4) as TextView).text =
-            getString(if (mySwitch.isCarDoorIsopen) R.string.state_door_open else R.string.state_door_closed)
+        val acc = app.confirmedAccState()
+        (root.findViewById<View>(R.id.state3) as TextView).text = getString(
+            when (acc) {
+                ConfirmedSwitchState.ON -> R.string.state_acc_on
+                ConfirmedSwitchState.OFF -> R.string.state_acc_off
+                ConfirmedSwitchState.UNKNOWN -> R.string.state_acc_unknown
+            }
+        )
+        displayedPowerCommand = app.powerCommandForDisplay()
+        val powerLabel = getString(AccPowerPolicy.labelRes(displayedPowerCommand))
+        root.findViewById<TextView>(R.id.home_power_label).text = powerLabel
+        root.findViewById<View>(R.id.btn_power).apply {
+            contentDescription = powerLabel
+            alpha = if (displayedPowerCommand == null) 0.5f else 1f
+        }
         (root.findViewById<View>(R.id.state5) as TextView).text =
             getString(if (mySwitch.isShefang) R.string.state_armed else R.string.state_disarmed)
         (root.findViewById<View>(R.id.state6) as TextView).text =
-            getString(if (mySwitch.isCarWoring) R.string.state_engine_running else R.string.state_engine_off)
+            getString(when (app.confirmedEngineState()) {
+                ConfirmedSwitchState.ON -> R.string.state_engine_running
+                ConfirmedSwitchState.OFF -> R.string.state_engine_off
+                ConfirmedSwitchState.UNKNOWN -> R.string.state_engine_unknown
+            })
         (root.findViewById<View>(R.id.state7) as TextView).text =
             getString(if (mySwitch.isAutoOpenAndClose) R.string.state_auto_lock else R.string.state_manual_lock)
         // Bike-dependent header: Wave -> Honda logo image; else the text logo.
@@ -341,7 +360,7 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
         titleText.text = AppSetting.getInstance().logoString
             .ifEmpty { root.context.getString(R.string.app_name) }
         if (!app.hasDeviceState || app.activeConnectionToken() == null) {
-            for (id in intArrayOf(R.id.state2, R.id.state3, R.id.state4, R.id.state5, R.id.state6, R.id.state7)) {
+            for (id in intArrayOf(R.id.state2, R.id.state3, R.id.state5, R.id.state6, R.id.state7)) {
                 root.findViewById<View>(id).visibility = View.GONE
             }
             (root.findViewById<View>(R.id.iv_car_bg) as ImageView).setImageResource(R.drawable.car_bg1)
@@ -475,7 +494,7 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
             if (isMotoCar && MyApplication.getInstance().hasDeviceState && MyApplication.isConnected()) {
                 AppLog.d("Home", "long press: moto_car")
                 val root = rootView ?: return@postDelayed
-                for (id in intArrayOf(R.id.state2, R.id.state3, R.id.state4, R.id.state5, R.id.state6, R.id.state7)) {
+                for (id in intArrayOf(R.id.state2, R.id.state3, R.id.state5, R.id.state6, R.id.state7)) {
                     root.findViewById<View>(id).visibility = View.VISIBLE
                 }
             }
@@ -506,11 +525,15 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
             }
             when (view.id) {
                 R.id.btn_power -> {
-                    if (MyApplication.isConnected()) {
-                        MyApplication.getInstance().sendQuickCommand(MyApplication.CMD_POWER)
-                        Toast.makeText(context, R.string.quick_action_sent, Toast.LENGTH_SHORT).show()
+                    // Use the direction displayed; never interpret a stale
+                    // "on" tap as "off" or the opposite.
+                    val command = displayedPowerCommand
+                    if (command != null && app.sendQuickCommand(command)) {
+                        Toast.makeText(context, R.string.quick_action_requested, Toast.LENGTH_SHORT).show()
                     } else {
-                        Toast.makeText(context, R.string.device_no_connect, Toast.LENGTH_SHORT).show()
+                        if (command == null) app.requestPowerStateRefresh()
+                        Toast.makeText(context, R.string.power_state_unavailable, Toast.LENGTH_SHORT).show()
+                        updateUIByDeviceState()
                     }
                 }
                 R.id.bleButton -> {

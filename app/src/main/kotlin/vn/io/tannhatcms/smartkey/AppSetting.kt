@@ -33,6 +33,8 @@ class AppSetting private constructor() {
     @JvmField
     var isBatteryCheckOn: Boolean = true
     @JvmField
+    var isAccAwayReminderOn: Boolean = true
+    @JvmField
     var isDeviceControlsOn: Boolean = false
     @JvmField
     var isParkLocationOn: Boolean = false
@@ -55,6 +57,7 @@ class AppSetting private constructor() {
         isBiometricOn = mSharedPreferences.getBoolean("isBiometricOn", false)
         isWalkAwayLockOn = mSharedPreferences.getBoolean("isWalkAwayLockOn", false)
         isBatteryCheckOn = mSharedPreferences.getBoolean("isBatteryCheckOn", true)
+        isAccAwayReminderOn = mSharedPreferences.getBoolean("isAccAwayReminderOn", true)
         isParkLocationOn = mSharedPreferences.getBoolean("isParkLocationOn", false)
         isBubbleOn = mSharedPreferences.getBoolean("isBubbleOn", false)
         isDeviceControlsOn = mSharedPreferences.getBoolean("isDeviceControlsOn", false)
@@ -96,6 +99,7 @@ class AppSetting private constructor() {
                     MyApplication.getInstance().onBatteryCheckChanged(value)
                 }
             }
+            "isAccAwayReminderOn" -> isAccAwayReminderOn = value
             "isParkLocationOn" -> isParkLocationOn = value
             "isBubbleOn" -> isBubbleOn = value
             "isDeviceControlsOn" -> isDeviceControlsOn = value

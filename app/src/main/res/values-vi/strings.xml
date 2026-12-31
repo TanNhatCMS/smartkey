@@ -137,6 +137,11 @@
     <string name="batt_opt_msg">Cho phép bdb-car chạy không bị tối ưu pin để tự kết nối lại xe và tự khóa khi bạn đi xa.</string>
     <string name="batt_opt_ok">Cho phép</string>
     <string name="shortcut_power">Mở nguồn</string>
+    <string name="shortcut_power_off">Tắt nguồn</string>
+    <string name="shortcut_power_unknown">Nguồn</string>
+    <string name="state_acc_unknown">ACC chưa xác định</string>
+    <string name="state_engine_unknown">Máy chưa xác định</string>
+    <string name="power_state_unavailable">ACC chưa được xác nhận, máy báo đang nổ hoặc đang chờ phản hồi nguồn.</string>
     <string name="settings_section_control">KẾT NỐI &amp; KHÓA XE</string>
     <string name="settings_section_security">BẢO MẬT</string>
     <string name="settings_section_utils">TIỆN ÍCH</string>
@@ -168,8 +173,6 @@
     <string name="state_unlocked">Đang mở khóa</string>
     <string name="state_acc_on">ACC bật</string>
     <string name="state_acc_off">ACC tắt</string>
-    <string name="state_door_open">Cửa mở</string>
-    <string name="state_door_closed">Cửa đóng</string>
     <string name="state_armed">Đang chống trộm</string>
     <string name="state_disarmed">Đã tắt chống trộm</string>
     <string name="state_engine_running">Xe đang nổ máy</string>
@@ -213,4 +216,11 @@
     <string name="widget_status_unknown">—</string>
     <string name="setting_battery_check">Kiểm tra pin xe</string>
     <string name="setting_battery_check_sub">Định kỳ đọc điện áp và dung lượng pin qua Bluetooth</string>
+    <string name="setting_acc_away_reminder">Nhắc quên tắt ACC khi rời xe</string>
+    <string name="setting_acc_away_reminder_sub">Nhắc khi ACC đang bật và tín hiệu Bluetooth yếu dần; không tự tắt nguồn.</string>
+    <string name="acc_away_channel">Nhắc quên tắt ACC</string>
+    <string name="acc_away_channel_description">Cảnh báo khi có dấu hiệu đi xa xe mà ACC vẫn bật.</string>
+    <string name="acc_away_notification_title">Bạn có quên tắt ACC?</string>
+    <string name="acc_away_notification_body">Tín hiệu Bluetooth yếu dần và ACC được ghi nhận vẫn bật. Hãy kiểm tra xe.</string>
+    <string name="acc_away_permission_hint">Bật quyền thông báo để nhận lời nhắc khi rời xe.</string>
 </resources>

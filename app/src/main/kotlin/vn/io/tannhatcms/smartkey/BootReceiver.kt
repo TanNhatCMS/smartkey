@@ -15,6 +15,10 @@ class BootReceiver : BroadcastReceiver() {
         if (!boot) {
             return
         }
+        if (action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+            // Replace launcher-cached PendingIntents as soon as the new APK is installed.
+            vn.io.tannhatcms.smartkey.widget.CarWidgetProvider.updateAll(context)
+        }
         if (AppSetting.getInstance().bindMac.isEmpty()) {
             return // nothing bound yet
         }

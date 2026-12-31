@@ -161,6 +161,11 @@
     <string name="batt_opt_msg">Allow bdb-car to run without battery optimization so it can auto-reconnect to your bike and lock it when you walk away.</string>
     <string name="batt_opt_ok">Allow</string>
     <string name="shortcut_power">Power on</string>
+    <string name="shortcut_power_off">Power off</string>
+    <string name="shortcut_power_unknown">Power</string>
+    <string name="state_acc_unknown">ACC unknown</string>
+    <string name="state_engine_unknown">Engine unknown</string>
+    <string name="power_state_unavailable">ACC unconfirmed, engine reported running, or power request pending.</string>
     <string name="settings_section_control">CONNECTION &amp; CONTROL</string>
     <string name="settings_section_security">SECURITY</string>
     <string name="settings_section_utils">UTILITIES</string>
@@ -192,8 +197,6 @@
     <string name="state_unlocked">Unlocked</string>
     <string name="state_acc_on">ACC on</string>
     <string name="state_acc_off">ACC off</string>
-    <string name="state_door_open">Door open</string>
-    <string name="state_door_closed">Door closed</string>
     <string name="state_armed">Armed</string>
     <string name="state_disarmed">Disarmed</string>
     <string name="state_engine_running">Engine running</string>
@@ -237,4 +240,11 @@
     <string name="widget_status_unknown">—</string>
     <string name="setting_battery_check">Check vehicle battery</string>
     <string name="setting_battery_check_sub">Periodically read battery voltage and charge over Bluetooth</string>
+    <string name="setting_acc_away_reminder">ACC reminder when leaving the bike</string>
+    <string name="setting_acc_away_reminder_sub">Remind when ACC is on and Bluetooth signal progressively weakens; never turn off power automatically.</string>
+    <string name="acc_away_channel">ACC reminder</string>
+    <string name="acc_away_channel_description">Reminder when signal indicates leaving the bike while ACC is on.</string>
+    <string name="acc_away_notification_title">Forgot to turn off ACC?</string>
+    <string name="acc_away_notification_body">Bluetooth signal has been weakening and ACC was reported on. Check your bike.</string>
+    <string name="acc_away_permission_hint">Enable notification permission to receive the reminder.</string>
 </resources>
