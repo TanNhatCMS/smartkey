@@ -53,6 +53,33 @@
             android:layout_centerVertical="true"
             android:layout_alignParentEnd="true" />
     </RelativeLayout>
+    <LinearLayout
+        android:orientation="vertical"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/blelog_details"
+            android:text="@string/blelog_show_details"
+            android:textColor="@color/settings_title"
+            android:saveEnabled="false"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/blelog_heartbeat"
+            android:text="@string/blelog_show_heartbeat"
+            android:textColor="@color/settings_title"
+            android:saveEnabled="false"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+        <TextView
+            android:id="@+id/blelog_heartbeat_summary"
+            android:textSize="12sp"
+            android:textColor="@color/settings_subtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+    </LinearLayout>
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/log_list"
         android:layout_width="match_parent"

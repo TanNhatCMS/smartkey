@@ -326,6 +326,7 @@ class HomeFragment : Fragment(), View.OnClickListener, View.OnTouchListener {
         (root.findViewById<View>(R.id.state2) as TextView).text =
             getString(if (mySwitch.isLocked) R.string.state_locked else R.string.state_unlocked)
         val acc = app.confirmedAccState()
+        root.findViewById<vn.io.tannhatcms.smartkey.ui.views.HomeAccStatusView>(R.id.home_acc_badge).render(acc)
         (root.findViewById<View>(R.id.state3) as TextView).text = getString(
             when (acc) {
                 ConfirmedSwitchState.ON -> R.string.state_acc_on

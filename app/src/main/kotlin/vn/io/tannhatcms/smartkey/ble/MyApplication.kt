@@ -318,7 +318,10 @@ class MyApplication : Application() {
                 }
                 val desc = BleLogStore.describe(decode, BleLogStore.DIR_RX)
                 BleLogStore.add(BleLogStore.DIR_RX, decode, desc)
-                AppLog.d("BLE", "RX size=${decode.size} ($desc)")
+                // Periodic heartbeat remains in the separate BLE trace without flooding app logs.
+                if (!BleLogStore.isHeartbeat(decode, BleLogStore.DIR_RX)) {
+                    AppLog.d("BLE", "RX size=${decode.size} ($desc)")
+                }
                 if (desc.contains("nghi sai key AES")) {
                     AppLog.w("BLE", "RX frame suspicious, size=${value.size}")
                 }
