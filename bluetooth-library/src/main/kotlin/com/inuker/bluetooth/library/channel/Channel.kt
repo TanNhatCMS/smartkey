@@ -70,7 +70,7 @@ abstract class Channel : IChannel, ProxyInterceptor {
     }
 
     override fun send(value: ByteArray, callback: ChannelCallback) {
-        BluetoothLog.e(String.format(">>> send %s", String(value)))
+        BluetoothLog.e(String.format(">>> send %d bytes", value.size))
         mChannel.send(value, callback)
     }
 
@@ -235,7 +235,7 @@ abstract class Channel : IChannel, ProxyInterceptor {
         }
 
         val bytes = packet.toBytes()
-        BluetoothLog.w(String.format("%s: %s", getLogTag(), packet))
+        BluetoothLog.w(String.format("%s: packet %s", getLogTag(), packet.getName()))
 
         BluetoothContext.post(object : Runnable {
             override fun run() {
@@ -340,7 +340,7 @@ abstract class Channel : IChannel, ProxyInterceptor {
     }
 
     private fun dispatchOnReceive(bytes: ByteArray) {
-        BluetoothLog.e(String.format(">>> receive: %s", String(bytes)))
+        BluetoothLog.e(String.format(">>> receive: %d bytes", bytes.size))
         BluetoothContext.post(RecvCallback(bytes))
     }
 
@@ -496,7 +496,7 @@ abstract class Channel : IChannel, ProxyInterceptor {
 
         val packet = Packet.getPacket(bytes)
 
-        BluetoothLog.w(String.format("%s: %s", getLogTag(), packet))
+        BluetoothLog.w(String.format("%s: packet %s", getLogTag(), packet.getName()))
 
         when (packet.getName()) {
             Packet.ACK -> onPostState(ChannelEvent.RECV_ACK, packet)

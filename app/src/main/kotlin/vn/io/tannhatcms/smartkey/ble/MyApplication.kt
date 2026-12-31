@@ -110,25 +110,6 @@ class MyApplication : Application() {
         )
     }
 
-    private fun ByteArray.toHexString(): String =
-        joinToString(" ") { String.format("%02X", it.toInt() and 0xFF) }
-
-    private fun ByteArray.toPrintableAscii(): String =
-        map { b ->
-            val c = b.toInt() and 0xFF
-            if (c in 0x20..0x7E) c.toChar() else '.'
-        }.joinToString("")
-
-    private fun formatKeyInfo(key: ByteArray): String {
-        if (key.size < 12) return key.toHexString()
-        val prefix = String(key, 0, 8, Charsets.US_ASCII)
-        val pwd = ((key[8].toLong() and 0xFF) shl 24) or
-            ((key[9].toLong() and 0xFF) shl 16) or
-            ((key[10].toLong() and 0xFF) shl 8) or
-            (key[11].toLong() and 0xFF)
-        return "$prefix/%06d [%s]".format(pwd, key.toHexString())
-    }
-
     private val mBleConnectStatusListener = object : BleConnectStatusListener() {
         override fun onConnectStatusChanged(mac: String, status: Int) {
             AppLog.i("BLE", "connect status=$status mac=$mac")
@@ -202,7 +183,7 @@ class MyApplication : Application() {
             isScanning = true
             val record = device.scanRecord
             if (!isLockAdvertisement(record)) {
-                AppLog.d("BLE", "skip ${device.getAddress()} name=${device.getName()} record=${record?.size ?: 0}")
+                AppLog.d("BLE", "skip non-lock advertisement record=${record?.size ?: 0}")
                 return
             }
             bleDeviceHashMap[device.getAddress()] = device
@@ -222,12 +203,18 @@ class MyApplication : Application() {
 
     val bleNotifyResponse = object : BleNotifyResponse {
         override fun onNotify(service: UUID, character: UUID, value: ByteArray) {
+            if (!AppSetting.getInstance().hasUsableCredential) return
+            if (!BleFrameValidation.isValidNotification(value)) {
+                AppLog.w("BLE", "RX dropped: invalid frame length=${value.size}")
+                return
+            }
             if (value.size == 8 && value[0] == (-1).toByte() && value[1] == (-1).toByte() &&
                 value[2] == (-1).toByte() && value[3] == (-1).toByte() && value[4] == (-1).toByte() &&
                 value[5] == (-1).toByte() && value[6] == (-1).toByte() && value[7] == (-1).toByte()
             ) {
                 BleLogStore.add(BleLogStore.DIR_RX, value, BleLogStore.describe(value, BleLogStore.DIR_RX))
                 getPwd()
+                return
             }
             if (value[0] != (-80).toByte() || value[1] != 4.toByte()) {
                 if (value[0] == (-79).toByte() && value[1] == 3.toByte()) {
@@ -235,7 +222,7 @@ class MyApplication : Application() {
                     val batteryInt1 = value.getOrNull(2)?.toInt()?.and(0xFF) ?: 0
                     val batteryInt2 = value.getOrNull(3)?.toInt()?.and(0xFF) ?: 0
                     val batteryDesc = BleLogStore.describe(value, BleLogStore.DIR_RX)
-                    AppLog.i("BLE", "pin nhận: $batteryDesc | raw=${value.toHexString()}")
+                    AppLog.i("BLE", "pin nhận: $batteryDesc | size=${value.size}")
                     BleLogStore.add(BleLogStore.DIR_RX, value, batteryDesc)
                     batteryLevel = level
                     if (batteryInt1 > 0 || batteryInt2 > 0 || batteryLevel > 0) {
@@ -247,19 +234,19 @@ class MyApplication : Application() {
                 }
                 if (value[0] == (-79).toByte()) {
                     val batteryDesc = BleLogStore.describe(value, BleLogStore.DIR_RX)
-                    AppLog.i("BLE", "pin B1 nhận: $batteryDesc | raw=${value.toHexString()}")
+                    AppLog.i("BLE", "pin B1 nhận: $batteryDesc | size=${value.size}")
                     BleLogStore.add(BleLogStore.DIR_RX, value, batteryDesc)
                     return
                 }
-                val decode = BleAesUtils.decryptAES(value) ?: return
+                val decode = BleAesUtils.decryptAES(value) ?: run {
+                    AppLog.w("BLE", "RX decrypt failed size=${value.size}")
+                    return
+                }
                 val desc = BleLogStore.describe(decode, BleLogStore.DIR_RX)
                 BleLogStore.add(BleLogStore.DIR_RX, decode, desc)
-                AppLog.d("BLE", "nhận ${decode.toHexString()} ($desc)")
+                AppLog.d("BLE", "RX size=${decode.size} ($desc)")
                 if (desc.contains("nghi sai key AES")) {
-                    AppLog.w(
-                        "BLE",
-                        "nhận raw=${value.toHexString()} ascii=\"${value.toPrintableAscii()}\" | KEY=${formatKeyInfo(BleAesUtils.KEY)} | KEY2=${formatKeyInfo(BleAesUtils.KEY2)}"
-                    )
+                    AppLog.w("BLE", "RX frame suspicious, size=${value.size}")
                 }
                 dealDeviceMessage(decode, desc.contains("nghi sai key AES"))
                 return
@@ -269,14 +256,7 @@ class MyApplication : Application() {
             BleAesUtils.setNewKeyBytes(value[2], value[3], value[4], value[5])
             decryptErrorCount = 0
             pwdErrorNotified = false
-            AppLog.i(
-                "BLE",
-                "$syncDesc | raw=${value.toHexString()} | KEY=${formatKeyInfo(BleAesUtils.KEY)} | KEY2=${formatKeyInfo(BleAesUtils.KEY2)}"
-            )
-            AppLog.i(
-                "BLE",
-                "pwd sync raw=${value.toHexString()} KEY=${BleAesUtils.KEY.toHexString()} KEY2=${BleAesUtils.KEY2.toHexString()}"
-            )
+            AppLog.i("BLE", "Password sync received, size=${value.size}")
             if ((value[2].toInt() and 0xFF) == 0 && (value[3].toInt() and 0xFF) == 1 &&
                 (value[4].toInt() and 0xFF) == 226 && (value[5].toInt() and 0xFF) == 64
             ) {
@@ -381,10 +361,7 @@ class MyApplication : Application() {
         }
         AppSetting.getInstance().initValue()
         vn.io.tannhatcms.smartkey.VoiceShortcuts.publish(this)
-        AppLog.i(
-            "BLE",
-            "init AES KEY=${formatKeyInfo(BleAesUtils.KEY)} KEY2=${formatKeyInfo(BleAesUtils.KEY2)}"
-        )
+        AppLog.i("BLE", "AES initialized")
         bluetoothClient!!.registerBluetoothStateListener(mBluetoothStateListener)
         handler.postDelayed(runnable222, 2000L)
         val filter = IntentFilter()
@@ -621,13 +598,18 @@ class MyApplication : Application() {
     }
 
     fun sendDataToBle(values: ByteArray) {
+        if (!AppSetting.getInstance().hasUsableCredential) return
+        if (values.isEmpty() || values.size > 16) {
+            AppLog.w("BLE", "TX dropped: invalid frame length=${values.size}")
+            return
+        }
         // getConnectStatus() returns the BluetoothProfile state (2 == connected),
         // never the library's 32/16 codes, and a GATT whose FFE1 subscription
         // failed is deaf — require notifyReady as well.
         if (!notifyReady || bluetoothClient!!.getConnectStatus(AppSetting.getInstance().bindMac) != 2) {
             AppLog.w(
                 "BLE",
-                "TX dropped cmd=${values.getOrNull(2) ?: 0} (notifyReady=$notifyReady " +
+                "TX dropped size=${values.size} (notifyReady=$notifyReady " +
                     "state=${bluetoothClient!!.getConnectStatus(AppSetting.getInstance().bindMac)})"
             )
             return
@@ -640,11 +622,7 @@ class MyApplication : Application() {
         val txDesc = BleLogStore.describe(values, BleLogStore.DIR_TX)
         BleLogStore.add(BleLogStore.DIR_TX, values, txDesc)
         val enData = BleAesUtils.encryptAES(ctrData)
-        AppLog.d(
-            "BLE",
-            "gửi ${ctrData.joinToString(" ") { String.format("%02X", it.toInt() and 0xFF) }}" +
-                " ($txDesc)"
-        )
+        AppLog.d("BLE", "TX size=${values.size} ($txDesc)")
         if (enList.isEmpty()) {
             enData?.let { enList.add(it) }
             startSend()
@@ -674,20 +652,22 @@ class MyApplication : Application() {
     }
 
     fun syncLocalPassword(pwd: String) {
+        if (pwd.toIntOrNull() == null) return
         AppSetting.getInstance().setPassword(pwd)
         BleAesUtils.setNewKey(pwd)
         decryptErrorCount = 0
         pwdErrorNotified = false
-        AppLog.i(
-            "BLE",
-            "local password synced -> KEY=${formatKeyInfo(BleAesUtils.KEY)} KEY2=${formatKeyInfo(BleAesUtils.KEY2)}"
-        )
+        AppLog.i("BLE", "Local password synced")
         if (isConnected()) {
             getDeviceState()
         }
     }
 
     fun dealDeviceMessage(deviceMessages: ByteArray, suspectWrongKey: Boolean = false) {
+        if (!BleFrameValidation.hasRequiredDecodedFields(deviceMessages)) {
+            AppLog.w("BLE", "Decoded frame dropped: invalid length=${deviceMessages.size}")
+            return
+        }
         if (suspectWrongKey) {
             handleWrongPasswordSignal()
             return
@@ -812,7 +792,7 @@ class MyApplication : Application() {
             pwdErrorNotified = true
             AppLog.w(
                 "BLE",
-                "AES key mismatch (count=$decryptErrorCount), notifying user; KEY2=${BleAesUtils.KEY2.toHexString()}"
+                "AES key mismatch (count=$decryptErrorCount), notifying user"
             )
             EventBus.getDefault().post(MessageEvent(EventType.BT_PWD_ERROR, null))
         }
