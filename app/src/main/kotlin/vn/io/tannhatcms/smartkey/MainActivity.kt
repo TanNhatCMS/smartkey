@@ -51,6 +51,7 @@ class MainActivity : AppCompatActivity() {
             scanPermRequested = false
             if (result.isEmpty()) return@registerForActivityResult
             val helper = BlePermissionHelper(this)
+            AppService.startIfPermitted(this)
             if (result.values.all { it } && helper.hasScanPermissions) {
                 helper.onScanPermissionResult(true)
                 MyApplication.getInstance().checkBluetooth()
@@ -75,7 +76,6 @@ class MainActivity : AppCompatActivity() {
         val navController = Navigation.findNavController(this, R.id.nav_host_fragment_activity_main)
         NavigationUI.setupWithNavController(binding.navView, navController)
         window.setFlags(128, 128)
-        startService(Intent(this, AppService::class.java))
     }
 
     private fun promptIgnoreBatteryOptimization() {
@@ -121,6 +121,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        AppService.startIfPermitted(this)
         MyApplication.getInstance().checkBluetooth()
         blePermissionHelper = BlePermissionHelper(this)
         ensureScanPermissions()

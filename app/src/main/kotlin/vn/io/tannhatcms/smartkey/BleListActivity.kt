@@ -141,11 +141,7 @@ class BleListActivity : AppCompatActivity(), View.OnClickListener {
             row.addView(state, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             row.setOnClickListener {
                 if (!active) {
-                    AppSetting.getInstance().setBindMac(pr.mac)
-                    if (pr.name.isNotEmpty()) {
-                        AppSetting.getInstance().setBindDeviceName(pr.name)
-                    }
-                    MyApplication.getInstance().checkBluetooth()
+                    MyApplication.getInstance().switchActiveProfile(pr.mac, pr.name)
                     renderSavedProfiles()
                     refreshBindInfo()
                 }
