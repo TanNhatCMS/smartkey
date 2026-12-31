@@ -118,6 +118,50 @@ class DiagnosticsSafetyTest {
     }
 
     @Test
+    fun repeatedSequenceHeartbeatVariantsShareTheFilterAndExposeOnlySafeDetail() {
+        BleLogStore.clear()
+        try {
+            // Synthetic fixtures reproduce a repeated sequence with a different subtype or suffix.
+            val variant = ByteArray(16).apply {
+                this[0] = 0xA9.toByte()
+                this[1] = 2
+                this[2] = 130.toByte()
+                this[3] = 130.toByte()
+                this[4] = 0x55
+                this[5] = 0x66
+            }
+            val canonical = ByteArray(16).apply {
+                this[0] = 0xA9.toByte()
+                this[1] = 1
+                this[2] = 1
+                this[3] = 1
+            }
+            BleLogStore.add(BleLogStore.DIR_RX, variant, "")
+            BleLogStore.add(BleLogStore.DIR_RX, canonical, "")
+            assertEquals(2L, BleLogStore.heartbeatCount())
+            assertTrue(BleLogStore.snapshot(false).isEmpty())
+            val visible = BleLogStore.snapshot(true)
+            assertTrue(visible[0].note.contains("seq=130"))
+            assertTrue(visible[0].note.contains("biến thể chưa xác minh"))
+            assertTrue(visible[0].safePayload!!.startsWith("A9 ** 82 82"))
+            assertFalse(visible[0].safePayload!!.contains("55 66"))
+            assertEquals(16, visible[1].safePayload!!.split(" ").size)
+            assertFalse(BleLogStore.exportText(false, true).contains("seq=130"))
+            assertTrue(BleLogStore.exportText(true, true).contains("seq=130"))
+            assertFalse(BleLogStore.exportText(true, true).contains("55 66"))
+
+            // Non-RX and mismatched sequence remain ordinary diagnostic entries.
+            BleLogStore.add(BleLogStore.DIR_TX, canonical, "")
+            val malformed = variant.copyOf().apply { this[3] = 131.toByte() }
+            BleLogStore.add(BleLogStore.DIR_RX, malformed, "")
+            assertEquals(2L, BleLogStore.heartbeatCount())
+            assertEquals(2, BleLogStore.snapshot(false).size)
+            assertFalse(BleLogStore.snapshot(false).last().note.contains("seq="))
+            assertNull(BleLogStore.snapshot(false).last().safePayload)
+        } finally { BleLogStore.clear() }
+    }
+
+    @Test
     fun rotatedLogsRestoreAfterRestartAndCanBeCleared() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val directory = File(context.cacheDir, "log-test-${UUID.randomUUID()}")

@@ -37,7 +37,7 @@ object BleLogStore {
         target.addLast(
             Entry(
                 System.currentTimeMillis(), dir,
-                "payload hidden • ${data.size} B",
+                "payload hidden • ${data.size} B (sensitive or unverified)",
                 if (dir == "SIM") note else describe(data, dir),
                 safePayload(data, dir), heartbeat, ++nextOrder
             )
@@ -67,11 +67,20 @@ object BleLogStore {
         }
     }
 
-    /** Only structurally valid periodic receive frames are filtered. */
+    /**
+     * Use the same repeated-sequence signature as the RX description. Real locks may have
+     * a different subtype or non-zero trailing data; that is not proof of a malformed heartbeat.
+     * This classification is for diagnostics only, not protocol validation or device state.
+     */
     fun isHeartbeat(data: ByteArray, dir: String): Boolean =
-        isRx(dir) && data.size in listOf(4, 16) &&
-            data[0] == 0xA9.toByte() && data[1] == 1.toByte() && data[2] == data[3] &&
-            data.drop(4).all { it == 0.toByte() }
+        isRx(dir) && hasHeartbeatSequence(data)
+
+    private fun hasHeartbeatSequence(data: ByteArray): Boolean =
+        data.size in 4..16 && data[0] == 0xA9.toByte() && data[2] == data[3]
+
+    private fun isCanonicalHeartbeat(data: ByteArray): Boolean =
+        hasHeartbeatSequence(data) && data.size in listOf(4, 16) &&
+            data[1] == 1.toByte() && data.drop(4).all { it == 0.toByte() }
 
     /**
      * Never retain an arbitrary decoded frame: unknown, credential, pairing,
@@ -82,12 +91,16 @@ object BleLogStore {
         if ((!isRx(dir) && !isTx(dir)) || data.size < 2) return null
         val op = data[0].toInt() and 0xFF
         val sub = data[1].toInt() and 0xFF
-        fun prefix(count: Int, mask: Set<Int> = emptySet()): String =
-            (0 until count).joinToString(" ") { i ->
+        fun prefix(count: Int, mask: Set<Int> = emptySet()): String {
+            // Known zero padding is safe to display; never reveal nonzero unverified suffixes.
+            val visibleCount = if (data.drop(count).all { it == 0.toByte() }) data.size else count
+            return (0 until visibleCount).joinToString(" ") { i ->
                 if (i in mask) "**" else "%02X".format(Locale.US, data[i].toInt() and 0xFF)
-            } + if (data.size > count) " … (${data.size} B; remaining bytes hidden)" else ""
+            } + if (data.size > visibleCount) " … (${data.size} B; remaining bytes hidden)" else ""
+        }
         return when {
-            isHeartbeat(data, dir) -> prefix(4)
+            // Show the identified sequence, even if the subtype or suffix has not been verified.
+            isHeartbeat(data, dir) -> prefix(4, if (data[1] == 1.toByte()) emptySet() else setOf(1))
             op == 0xB1 && isRx(dir) && sub == 3 && data.size >= 5 &&
                 BatteryReading.fromProprietary(data) != null -> prefix(5)
             op == 0xB1 && isTx(dir) && sub == 0 && data.drop(2).all { it == 0.toByte() } -> prefix(2)
@@ -122,7 +135,7 @@ object BleLogStore {
             (-92).toByte() -> describeAutoLockDistance(data)
             (-90).toByte() -> describeFullState(data, dir)
             (-88).toByte() -> "Cảnh báo: Sai mật khẩu"
-            (-87).toByte() -> describeKeepAlive(data)
+            (-87).toByte() -> describeKeepAlive(data, dir)
             else -> {
                 if (isRx(dir) && data.size == 16) {
                     "Không rõ 0x%02X (nghi sai key AES / chưa đồng bộ MK)".format(data[0])
@@ -273,12 +286,13 @@ object BleLogStore {
         return if (parts.isEmpty()) "Trạng thái đầy đủ" else "Trạng thái: ${parts.joinToString(" | ")}"
     }
 
-    private fun describeKeepAlive(data: ByteArray): String {
-        val seq = data.getOrNull(2)?.toInt()?.and(0xFF)
-        return if (seq != null && data.size >= 4 && data[2] == data[3]) {
-            "Nhịp tim / Keep-alive (seq=$seq)"
+    private fun describeKeepAlive(data: ByteArray, dir: String): String {
+        return if (isHeartbeat(data, dir)) {
+            val seq = data[2].toInt() and 0xFF
+            val variant = if (isCanonicalHeartbeat(data)) "" else " • biến thể chưa xác minh"
+            "Nhịp tim / Keep-alive (seq=$seq)$variant"
         } else {
-            "Nhịp tim / Keep-alive 0xA9"
+            "Nhịp tim / Keep-alive 0xA9 (chưa xác minh)"
         }
     }
 
